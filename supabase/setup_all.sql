@@ -1686,11 +1686,17 @@ INSERT INTO public.meal_categories (slug, name, sort_order) VALUES
   ('snack', 'Snack', 4)
 ON CONFLICT (slug) DO NOTHING;
 
-INSERT INTO public.cuisines (slug, name) VALUES
-  ('indian', 'Indian'),
-  ('mediterranean', 'Mediterranean'),
-  ('asian', 'Asian')
-ON CONFLICT (slug) DO NOTHING;
+INSERT INTO public.cuisines (slug, name, is_active) VALUES
+  ('indian', 'North Indian', true),
+  ('mexican', 'Mexican', true),
+  ('thai', 'Thai', true),
+  ('italian', 'Italian', true),
+  ('continental', 'Continental', true),
+  ('mediterranean', 'Mediterranean', true),
+  ('asian', 'Asian', false)
+ON CONFLICT (slug) DO UPDATE
+SET name = EXCLUDED.name,
+    is_active = EXCLUDED.is_active;
 
 -- 4. Sample Meals, Nutrition & Allergens
 INSERT INTO public.meals (id, code, name, description, category_id, cuisine_id, dietary_preference_id, spice_level, status)

@@ -25,6 +25,13 @@ const GOAL_IMAGE_BY_SLUG: Record<string, string> = {
   weight_gain: "/images/goal-eat-healthy.png",
 };
 
+const GOAL_ORDER: Record<string, number> = {
+  weight_loss: 0,
+  muscle_building: 1,
+  general_fitness: 2,
+  weight_gain: 3,
+};
+
 const DIET_STYLES = [
   {
     id: "balanced" as const,
@@ -56,40 +63,92 @@ const DIET_STYLES = [
 ];
 
 const PROTEIN_OPTIONS = [
-  { name: "Paneer", icon: "🧀", bg: "bg-amber-50" },
-  { name: "Eggs", icon: "🍳", bg: "bg-yellow-50" },
-  { name: "Chicken", icon: "🍗", bg: "bg-orange-50" },
-  { name: "Fish", icon: "🐟", bg: "bg-sky-50" },
-  { name: "Tofu", icon: "🧈", bg: "bg-stone-100" },
+  { name: "Paneer", cropClass: "h-[182.78%] left-[-444.56%] top-[-38.95%] w-[548.34%]" },
+  { name: "Eggs", cropClass: "h-[182.78%] left-[-0.92%] top-[-38.95%] w-[548.34%]" },
+  { name: "Chicken", cropClass: "h-[182.78%] left-[-111.81%] top-[-38.7%] w-[548.34%]" },
+  { name: "Fish", cropClass: "h-[182.78%] left-[-222.36%] top-[-38.95%] w-[548.34%]" },
+  { name: "Tofu", cropClass: "h-[182.78%] left-[-332.43%] top-[-38.95%] w-[548.34%]" },
 ];
 
-const CUISINE_DESCRIPTIONS: Record<string, { desc: string; icon: string }> = {
-  indian: { desc: "Dal Chilla, Poha, Paneer Tikka, Makhani, Palak", icon: "🍛" },
-  north_indian: { desc: "Dal Chilla, Poha, Paneer Tikka, Makhani, Palak", icon: "🍛" },
-  mexican: { desc: "Burrito Bowls, Burrito Wraps, Guacamole", icon: "🌮" },
-  asian: { desc: "Thai Green Curry, Stir-Fry Bowls", icon: "🍜" },
-  thai: { desc: "Thai Green Curry", icon: "🍜" },
-  italian: { desc: "Arrabbiata Pasta, Alfredo Pasta, Pesto Pasta", icon: "🍝" },
-  continental: { desc: "Grilled Sandwiches, Omelettes, Burgers", icon: "🥪" },
-  mediterranean: { desc: "Hummus Salad, Falafel, Tzatziki", icon: "🥗" },
+const CUISINE_ORDER: Record<string, number> = {
+  indian: 0,
+  north_indian: 0,
+  mexican: 1,
+  thai: 2,
+  italian: 3,
+  continental: 4,
+  mediterranean: 5,
 };
 
+const CUISINE_DESCRIPTIONS: Record<string, { desc: string; image: string }> = {
+  indian: { desc: "Dal Chilla, Poha, Paneer Tikka, Makhani, Palak", image: "/images/cuisine-indian.png" },
+  north_indian: { desc: "Dal Chilla, Poha, Paneer Tikka, Makhani, Palak", image: "/images/cuisine-indian.png" },
+  mexican: { desc: "Burrito Bowls, Burrito Wraps, Guacamole", image: "/images/cuisine-mexican.png" },
+  asian: { desc: "Thai Green Curry, Stir-Fry Bowls", image: "/images/cuisine-thai.png" },
+  thai: { desc: "Thai Green Curry", image: "/images/cuisine-thai.png" },
+  italian: { desc: "Arrabbiata Pasta, Alfredo Pasta, Pesto Pasta", image: "/images/cuisine-italian.png" },
+  continental: { desc: "Grilled Sandwiches, Omelettes, Burgers", image: "/images/cuisine-continental.png" },
+  mediterranean: { desc: "Hummus Salad, Falafel, Tzatziki", image: "/images/cuisine-mediterranean.png" },
+};
+
+function OptionCheckCircle({ selected }: { selected: boolean }) {
+  return (
+    <span
+      className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[10px] transition ${
+        selected
+          ? "bg-[#414c3c] text-white"
+          : "border border-[#d8d3c8] bg-white text-transparent"
+      }`}
+    >
+      ✓
+    </span>
+  );
+}
+
 const MEAL_SLOT_OPTIONS = [
-  { id: "breakfast", label: "Breakfast" },
-  { id: "lunch", label: "Lunch" },
-  { id: "snack", label: "Evening Snacks" },
-  { id: "dinner", label: "Dinner" },
+  { id: "breakfast", label: "Breakfast", window: "6:00 AM – 9:00 AM" },
+  { id: "lunch", label: "Lunch", window: "12:00 PM – 2:00 PM" },
+  { id: "snack", label: "Evening Snacks", window: "4:00 PM – 6:00 PM" },
+  { id: "dinner", label: "Dinner", window: "7:30 PM – 9:30 PM" },
 ];
 
 const WEEKDAY_LABELS = [
-  { id: 1, label: "Mon" },
-  { id: 2, label: "Tue" },
-  { id: 3, label: "Wed" },
-  { id: 4, label: "Thu" },
-  { id: 5, label: "Fri" },
-  { id: 6, label: "Sat" },
-  { id: 7, label: "Sun" },
+  { id: 7, label: "S", name: "Sunday" },
+  { id: 1, label: "M", name: "Monday" },
+  { id: 2, label: "T", name: "Tuesday" },
+  { id: 3, label: "W", name: "Wednesday" },
+  { id: 4, label: "T", name: "Thursday" },
+  { id: 5, label: "F", name: "Friday" },
+  { id: 6, label: "S", name: "Saturday" },
 ];
+
+const DURATION_OPTIONS = [
+  { id: "weekly" as const, label: "Weekly", days: 5, rateInr: 260, saveLabel: null, isTrial: false },
+  { id: "monthly" as const, label: "Monthly", days: 22, rateInr: 240, saveLabel: "Save ₹440", isTrial: false },
+  { id: "quarterly" as const, label: "Quarterly", days: 66, rateInr: 220, saveLabel: "Save ₹2,640", isTrial: false },
+  { id: "yearly" as const, label: "Yearly", days: 264, rateInr: 200, saveLabel: "Save ₹15,840", isTrial: false },
+  { id: "trial" as const, label: "Trial meal", days: 1, rateInr: 99, saveLabel: null, isTrial: true },
+];
+
+const CITY_OPTIONS = ["Bangalore", "Mumbai", "Delhi NCR", "Hyderabad", "Pune"];
+
+const ADDRESS_LABELS = ["Home", "Work", "Other"] as const;
+
+const DELIVERY_INSTRUCTIONS = [
+  "Don't ring the bell",
+  "Leave at the Door",
+  "Leave at the guard",
+] as const;
+
+function formatDisplayDate(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export function PlanBuilderView({
   goals,
@@ -100,7 +159,7 @@ export function PlanBuilderView({
   meals,
   defaultStartDate,
 }: PlanBuilderViewProps) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [goalId, setGoalId] = useState(goals[0]?.id ?? "");
   const [selectedGoalLabel, setSelectedGoalLabel] = useState("Gain Muscles");
 
@@ -120,15 +179,30 @@ export function PlanBuilderView({
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   // Delivery & Price Quote (Screen 3)
-  const [deliveryDaysCount, setDeliveryDaysCount] = useState(15);
+  const [contactPhone, setContactPhone] = useState("");
+  const [selectedDuration, setSelectedDuration] = useState<(typeof DURATION_OPTIONS)[number]["id"]>("monthly");
+  const [deliveryDaysCount, setDeliveryDaysCount] = useState(22);
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
-  const [deliveryPreference, setDeliveryPreference] = useState<"separate" | "consolidated">("separate");
+  const [addressLabel, setAddressLabel] = useState<(typeof ADDRESS_LABELS)[number]>("Home");
+  const [city, setCity] = useState("Bangalore");
   const [pinCode, setPinCode] = useState("");
+  const [fullAddress, setFullAddress] = useState("");
+  const [deliveryInstruction, setDeliveryInstruction] =
+    useState<(typeof DELIVERY_INSTRUCTIONS)[number]>("Don't ring the bell");
+  const [deliveryPreference, setDeliveryPreference] = useState<"separate" | "consolidated">("separate");
   const [couponCode, setCouponCode] = useState("");
   const [quote, setQuote] = useState<PriceQuoteResult | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activeDuration =
+    DURATION_OPTIONS.find((d) => d.id === selectedDuration) ?? DURATION_OPTIONS[1]!;
+  const mealsPerDayCount = Math.max(1, mealSlots.length) * serveQuantity;
+  const estimatedMeals = activeDuration.isTrial ? 1 : activeDuration.days * mealsPerDayCount;
+  const estimatedTotalInr = activeDuration.isTrial
+    ? 99
+    : estimatedMeals * activeDuration.rateInr;
 
   const activeDietInfo = DIET_STYLES.find((d) => d.id === dietStyle) ?? DIET_STYLES[0]!;
 
@@ -214,85 +288,136 @@ export function PlanBuilderView({
     }
   }
 
+  async function handleDeliveryContinue() {
+    if (pinCode.trim().length === 6 && !quote) {
+      await fetchServerQuote();
+    }
+    if (pinCode.trim().length === 6 && fullAddress.trim().length >= 4) {
+      const cleanPhone = contactPhone.replace(/\D/g, "");
+      await fetch("/api/addresses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: addressLabel,
+          recipientName: `${addressLabel} Recipient`,
+          phone: cleanPhone.length >= 10 ? cleanPhone : "9999999999",
+          line1: fullAddress.trim(),
+          locality: city,
+          city,
+          state: city === "Bangalore" ? "Karnataka" : city,
+          pinCode: pinCode.trim(),
+          instructions: deliveryInstruction,
+          isDefault: true,
+        }),
+      }).catch(() => {});
+    }
+    setStep(4);
+  }
+
   return (
-    <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
-      {/* SCREEN 1: What's Your Goal? */}
+    <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-6 pb-16 sm:px-6 sm:pt-[48px] sm:pb-[96px]">
+      {/* SCREEN 1: What's Your Goal? (Figma 1696:154650) */}
       {step === 1 ? (
-        <div className="mx-auto max-w-[1088px] space-y-6">
-          <h1 className="text-[28px] leading-[36px] font-medium text-[#414c3c]">
+        <div className="mx-auto max-w-[1056px] space-y-[16px]">
+          <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
             What&apos;s Your Goal?
           </h1>
 
           {goals.length === 0 ? (
             <ErrorState message="No health goals found in the database yet." />
           ) : (
-            <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2 lg:grid-cols-4">
-              {goals.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => handleSelectGoalCard(g.slug, g.name)}
-                  className="group flex cursor-pointer flex-col gap-[12px] rounded-[12px] border border-[#ebe0c9] bg-white p-[12px] text-left transition hover:border-[#414c3c] hover:shadow-md"
-                >
-                  <div className="relative aspect-square w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]">
-                    <Image
-                      src={GOAL_IMAGE_BY_SLUG[g.slug] ?? "/images/goal-eat-healthy.png"}
-                      alt={g.name}
-                      fill
-                      unoptimized
-                      className="object-cover transition duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="flex w-full items-center justify-between text-[#414c3c]">
-                    <span className="text-[16px] leading-[24px] font-medium">{g.name}</span>
-                    <span className="text-[18px] transition-transform group-hover:translate-x-1">→</span>
-                  </div>
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-[16px] lg:grid-cols-4">
+              {[...goals]
+                .sort((a, b) => (GOAL_ORDER[a.slug] ?? 99) - (GOAL_ORDER[b.slug] ?? 99))
+                .map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => handleSelectGoalCard(g.slug, g.name)}
+                    className="group flex cursor-pointer flex-col gap-[12px] rounded-[12px] border border-[#ebe0c9] bg-white px-[12px] pt-[12px] pb-[10px] text-left transition hover:border-[#414c3c] hover:shadow-md"
+                  >
+                    <div className="relative aspect-square w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]">
+                      <Image
+                        src={GOAL_IMAGE_BY_SLUG[g.slug] ?? "/images/goal-eat-healthy.png"}
+                        alt={g.name}
+                        fill
+                        unoptimized
+                        className="object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                    <div className="flex w-full items-center justify-between text-[#414c3c]">
+                      <span className="text-[14px] leading-[20px] font-medium sm:text-[16px] sm:leading-[24px]">
+                        {g.name}
+                      </span>
+                      <span className="text-[18px] leading-none transition-transform group-hover:translate-x-1">
+                        →
+                      </span>
+                    </div>
+                  </button>
+                ))}
             </div>
           )}
 
-          <div className="text-center text-sm font-medium text-[#7b7b7b]">or</div>
+          <div className="pt-[4px] text-center text-[18px] leading-[26px] font-normal text-[#414c3c]">
+            or
+          </div>
 
           <button
             type="button"
             onClick={handleBuildOwnPlan}
-            className="group relative flex w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[16px] bg-gradient-to-r from-[#3a4535] to-[#4c5945] p-6 text-left text-white shadow-sm transition hover:brightness-105 sm:min-h-[190px] sm:flex-row sm:items-center sm:p-8"
+            style={{
+              backgroundImage:
+                "radial-gradient(ellipse at 103% 150%, #a6be9c 0%, #8da184 25%, #74856c 50%, #5a6854 75%, #414c3c 100%)",
+            }}
+            className="group relative flex w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[18px] px-[20px] py-[22px] text-left text-white shadow-sm transition hover:brightness-105 sm:h-[188px] sm:flex-row sm:items-center sm:px-[39px] sm:py-[30px]"
           >
-            <div className="z-10 max-w-lg space-y-2">
-              <h2 className="text-[26px] leading-[32px] font-semibold sm:text-[32px] sm:leading-[38px]">
+            <div className="relative z-10 flex max-w-[520px] flex-col gap-[12px]">
+              <h2 className="text-[26px] leading-[32px] font-medium text-white sm:text-[32px] sm:leading-[40px]">
                 Build Your Own Plan
               </h2>
-              <p className="text-sm text-[#e8e4d8]">
-                Heavy lunch? Light dinner? Low-carb breakfast?
-              </p>
-              <p className="text-sm font-medium text-[#e2e573]">Your day decides your plan.</p>
-              <div className="flex flex-wrap gap-5 pt-2 text-xs text-[#f8f4ec]">
-                <span>◎ Custom meal size, types &amp; calories</span>
-                <span>👥 Solo or shared plans</span>
+              <div className="text-[14px] leading-[22px] font-medium tracking-[0.15px] sm:text-[16px] sm:leading-[24px]">
+                <p className="text-white">
+                  Heavy lunch? Light dinner? Low-carb breakfast?
+                </p>
+                <p className="text-[#e2e573]">Your day decides your plan.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-[12px] pt-[2px] text-[13px] leading-[20px] font-medium text-white sm:text-[14px]">
+                <span className="inline-flex items-center gap-[6px]">
+                  <span className="inline-flex h-[25px] w-[25px] items-center justify-center rounded-full bg-[#f8f4ec] text-[12px] text-[#414c3c]">
+                    ◎
+                  </span>
+                  Custom meal size, types &amp; calories
+                </span>
+                <span className="inline-flex items-center gap-[6px]">
+                  <span className="inline-flex h-[25px] w-[25px] items-center justify-center rounded-full bg-[#f8f4ec] text-[12px] text-[#414c3c]">
+                    👥
+                  </span>
+                  Solo or shared plans
+                </span>
               </div>
             </div>
 
-            <div className="relative mt-4 h-[140px] w-full shrink-0 sm:mt-0 sm:h-[170px] sm:w-[320px]">
+            <div className="pointer-events-none relative mt-4 h-[160px] w-full shrink-0 sm:mt-0 sm:h-full sm:w-[420px]">
               <Image
                 src="/images/byop-bowl.png"
                 alt="Build your own healthy bowl"
-                fill
+                width={480}
+                height={480}
                 unoptimized
-                className="object-contain object-right"
+                className="h-[220px] w-[220px] object-cover sm:absolute sm:top-[-73px] sm:right-[-20px] sm:h-[420px] sm:w-[420px]"
               />
             </div>
 
-            <span className="absolute top-6 right-6 text-xl text-white transition-transform group-hover:translate-x-1">
+            <span className="absolute top-[22px] right-[20px] z-10 text-[22px] leading-none text-white transition-transform group-hover:translate-x-1 sm:top-[30px] sm:right-[32px]">
               →
             </span>
           </button>
         </div>
       ) : null}
 
-      {/* SCREEN 2: Customize Your Plan (Exact Figma Layout) */}
+      {/* SCREEN 2: Customize Your Plan (Figma 1696:154718) */}
       {step === 2 ? (
-        <div className="mx-auto max-w-[720px] space-y-4 pb-24">
+        <div className="mx-auto max-w-[660px] space-y-[16px] pb-24">
           {/* Top 3-segment Progress Bar */}
           <div className="grid grid-cols-3 gap-2">
             <div className="h-[3px] rounded-full bg-[#414c3c]" />
@@ -300,15 +425,17 @@ export function PlanBuilderView({
             <div className="h-[3px] rounded-full bg-[#e6dfd1]" />
           </div>
 
-          <h1 className="text-[22px] font-medium text-[#414c3c]">Customize Your Plan</h1>
+          <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
+            Customize Your Plan
+          </h1>
 
           {/* Selected Goal Pill Bar */}
-          <div className="flex items-center justify-between rounded-[12px] border border-[#ebe0c9] bg-white px-4 py-3 text-sm">
+          <div className="flex items-center justify-between rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px]">
             <span className="font-medium text-[#414c3c]">{selectedGoalLabel}</span>
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="text-xs font-medium text-[#414c3c] underline"
+              className="cursor-pointer text-[13px] font-medium text-[#414c3c] underline underline-offset-2"
             >
               Change
             </button>
@@ -317,9 +444,11 @@ export function PlanBuilderView({
           {error ? <ErrorState message={error} /> : null}
 
           {/* Card 1: Select Your Diet */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">Select Your Diet</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Select Your Diet
+            </h2>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
               {DIET_STYLES.map((d) => {
                 const selected = dietStyle === d.id;
                 return (
@@ -327,28 +456,22 @@ export function PlanBuilderView({
                     key={d.id}
                     type="button"
                     onClick={() => setDietStyle(d.id)}
-                    className={`flex items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-sm transition ${
+                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
                       selected
-                        ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                        : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
                     <span>{d.name}</span>
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
-                        selected ? "border-[#414c3c] bg-[#414c3c] text-white" : "border-[#ccc5b5]"
-                      }`}
-                    >
-                      {selected ? "✓" : ""}
-                    </span>
+                    <OptionCheckCircle selected={selected} />
                   </button>
                 );
               })}
             </div>
 
-            <div className="space-y-2 rounded-[10px] bg-[#f8f4ec] p-4 text-xs text-[#5a6554]">
-              <p>{activeDietInfo.desc}</p>
-              <p className="font-semibold text-[#414c3c]">{activeDietInfo.calories}</p>
+            <div className="space-y-2.5 rounded-[12px] bg-[#f8f4ec] p-4 text-xs text-[#5a6554]">
+              <p className="leading-relaxed text-[#414c3c]">{activeDietInfo.desc}</p>
+              <p className="text-[14px] font-semibold text-[#414c3c]">{activeDietInfo.calories}</p>
               <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#e6dfd1]">
                 <div className="w-[25%] bg-[#414c3c]" />
                 <div className="w-[48%] bg-[#e2e573]" />
@@ -380,9 +503,11 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 2: Food Preference */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">Food Preference</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Food Preference
+            </h2>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
               {diets.map((d) => {
                 const selected = dietaryPreferenceId === d.id;
                 return (
@@ -390,20 +515,14 @@ export function PlanBuilderView({
                     key={d.id}
                     type="button"
                     onClick={() => setDietaryPreferenceId(d.id)}
-                    className={`flex items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-sm ${
+                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
                       selected
-                        ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                        : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
                     <span>{d.name}</span>
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
-                        selected ? "border-[#414c3c] bg-[#414c3c] text-white" : "border-[#ccc5b5]"
-                      }`}
-                    >
-                      {selected ? "✓" : ""}
-                    </span>
+                    <OptionCheckCircle selected={selected} />
                   </button>
                 );
               })}
@@ -411,9 +530,11 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 3: Any Allergies? */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">Any Allergies?</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Any Allergies?
+            </h2>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
               {allergens.map((a) => {
                 const selected = selectedAllergenIds.includes(a.id);
                 return (
@@ -421,20 +542,14 @@ export function PlanBuilderView({
                     key={a.id}
                     type="button"
                     onClick={() => toggleItem(selectedAllergenIds, setSelectedAllergenIds, a.id)}
-                    className={`flex items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-sm ${
+                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
                       selected
-                        ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                        : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
                     <span>{a.name}</span>
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
-                        selected ? "border-[#414c3c] bg-[#414c3c] text-white" : "border-[#ccc5b5]"
-                      }`}
-                    >
-                      {selected ? "✓" : ""}
-                    </span>
+                    <OptionCheckCircle selected={selected} />
                   </button>
                 );
               })}
@@ -442,9 +557,11 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 4: Select Protein */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">Select Protein</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Select Protein
+            </h2>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
               {PROTEIN_OPTIONS.map((p) => {
                 const selected = selectedProteins.includes(p.name);
                 return (
@@ -452,28 +569,23 @@ export function PlanBuilderView({
                     key={p.name}
                     type="button"
                     onClick={() => toggleItem(selectedProteins, setSelectedProteins, p.name)}
-                    className={`flex items-center justify-between rounded-[10px] border px-3 py-2 text-sm ${
+                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[10px] py-[8px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
                       selected
-                        ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                        : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#ebe0c9] text-base ${p.bg}`}
-                      >
-                        {p.icon}
+                    <span className="flex items-center gap-[10px]">
+                      <span className="relative h-[42px] w-[42px] shrink-0 overflow-hidden rounded-[8px] bg-[#f8f4ec]">
+                        <img
+                          src="/images/protein-sprite.png"
+                          alt={p.name}
+                          className={`pointer-events-none absolute max-w-none ${p.cropClass}`}
+                        />
                       </span>
                       <span>{p.name}</span>
                     </span>
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
-                        selected ? "border-[#414c3c] bg-[#414c3c] text-white" : "border-[#ccc5b5]"
-                      }`}
-                    >
-                      {selected ? "✓" : ""}
-                    </span>
+                    <OptionCheckCircle selected={selected} />
                   </button>
                 );
               })}
@@ -481,46 +593,51 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 5: Select Cuisine */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">Select Cuisine</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {cuisines.map((c) => {
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Select Cuisine
+            </h2>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
+              {[...cuisines]
+                .sort((a, b) => (CUISINE_ORDER[a.slug] ?? 99) - (CUISINE_ORDER[b.slug] ?? 99))
+                .map((c) => {
                 const selected = selectedCuisines.includes(c.slug);
                 const meta = CUISINE_DESCRIPTIONS[c.slug] ?? {
                   desc: "Chef-crafted balanced bowls",
-                  icon: "🍽️",
+                  image: "/images/cuisine-indian.png",
                 };
                 return (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => toggleItem(selectedCuisines, setSelectedCuisines, c.slug)}
-                    className={`flex items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left text-sm ${
+                    className={`flex cursor-pointer items-start justify-between gap-[10px] rounded-[12px] border px-[10px] py-[8px] text-left transition ${
                       selected
-                        ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                        : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
-                    <span className="flex items-start gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#ebe0c9] bg-[#f8f4ec] text-lg"
-                      >
-                        {meta.icon}
+                    <span className="flex items-start gap-[10px]">
+                      <span className="relative h-[56px] w-[56px] shrink-0 overflow-hidden rounded-[8px] bg-[#f8f4ec]">
+                        <Image
+                          src={meta.image}
+                          alt={c.name}
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
                       </span>
                       <span>
-                        <span className="block text-sm font-medium text-[#414c3c]">{c.name}</span>
-                        <span className="block text-[11px] leading-snug text-[#7b7b7b]">
+                        <span className="block text-[15px] leading-[22px] font-medium text-[#414c3c]">
+                          {c.name}
+                        </span>
+                        <span className="block text-[12px] leading-[16px] font-normal text-[#7b7b7b]">
                           {meta.desc}
                         </span>
                       </span>
                     </span>
-                    <span
-                      className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] ${
-                        selected ? "border-[#414c3c] bg-[#414c3c] text-white" : "border-[#ccc5b5]"
-                      }`}
-                    >
-                      {selected ? "✓" : ""}
+                    <span className="mt-0.5">
+                      <OptionCheckCircle selected={selected} />
                     </span>
                   </button>
                 );
@@ -529,14 +646,14 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 6: Select Ingredients You Dislike */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Select Ingredients You Dislike
             </h2>
             <button
               type="button"
               onClick={() => setShowDislikesPicker((p) => !p)}
-              className="rounded-[10px] border border-[#ebe0c9] px-3.5 py-2 text-xs font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
+              className="cursor-pointer rounded-[10px] border border-[#ebe0c9] bg-white px-3.5 py-2 text-[13px] font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
             >
               Add Ingredients +
             </button>
@@ -552,7 +669,7 @@ export function PlanBuilderView({
                         key={ing.id}
                         type="button"
                         onClick={() => toggleItem(dislikedIngredients, setDislikedIngredients, ing.id)}
-                        className={`rounded-full border px-3 py-1 text-xs ${
+                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${
                           active
                             ? "border-[#414c3c] bg-[#414c3c] text-white"
                             : "border-[#ebe0c9] text-[#5a6554]"
@@ -568,17 +685,19 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 7: Select Meals Per Day */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-medium text-[#414c3c]">Select Meals Per Day</h2>
+              <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+                Select Meals Per Day
+              </h2>
               <span
                 title="Choose which meal slots you want delivered each day"
-                className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#7b7b7b] text-[10px] text-[#7b7b7b]"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#7b7b7b] text-[11px] text-[#7b7b7b]"
               >
                 i
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
               {MEAL_SLOT_OPTIONS.map((slot) => {
                 const selected = mealSlots.includes(slot.id);
                 return (
@@ -586,20 +705,14 @@ export function PlanBuilderView({
                     key={slot.id}
                     type="button"
                     onClick={() => toggleItem(mealSlots, setMealSlots, slot.id)}
-                    className={`flex items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-sm ${
+                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
                       selected
-                        ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                        : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
                     <span>{slot.label}</span>
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
-                        selected ? "border-[#414c3c] bg-[#414c3c] text-white" : "border-[#ccc5b5]"
-                      }`}
-                    >
-                      {selected ? "✓" : ""}
-                    </span>
+                    <OptionCheckCircle selected={selected} />
                   </button>
                 );
               })}
@@ -607,20 +720,22 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 8: Select Quantity Per Meal */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">Select Quantity Per Meal</h2>
-            <div className="flex flex-wrap gap-2.5">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Select Quantity Per Meal
+            </h2>
+            <div className="flex flex-wrap gap-[10px]">
               {([1, 2, 3] as const).map((qty) => (
                 <button
                   key={qty}
                   type="button"
                   onClick={() => setServeQuantity(qty)}
-                  className={`rounded-[10px] border py-2.5 text-sm ${
-                    qty === 1 ? "px-5" : "flex-1 px-4"
+                  className={`cursor-pointer rounded-[12px] border py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
+                    qty === 1 ? "px-[18px]" : "flex-1 px-4"
                   } ${
                     serveQuantity === qty
-                      ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                      : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                      ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                      : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                   }`}
                 >
                   {qty} Serve
@@ -630,9 +745,11 @@ export function PlanBuilderView({
           </section>
 
           {/* Card 9: Spice Level */}
-          <section className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white p-5">
-            <h2 className="text-[15px] font-medium text-[#414c3c]">Spice Level</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Spice Level
+            </h2>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
               {(["medium", "mild", "spicy"] as const).map((lvl) => {
                 const selected = spiceLevel === lvl;
                 return (
@@ -640,20 +757,14 @@ export function PlanBuilderView({
                     key={lvl}
                     type="button"
                     onClick={() => setSpiceLevel(lvl)}
-                    className={`flex items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-sm capitalize ${
+                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] capitalize transition ${
                       selected
-                        ? "border-[#414c3c] bg-[#eef1e8] font-medium text-[#414c3c]"
-                        : "border-[#ebe0c9] bg-white text-[#5a6554]"
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
                     <span>{lvl}</span>
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
-                        selected ? "border-[#414c3c] bg-[#414c3c] text-white" : "border-[#ccc5b5]"
-                      }`}
-                    >
-                      {selected ? "✓" : ""}
-                    </span>
+                    <OptionCheckCircle selected={selected} />
                   </button>
                 );
               })}
@@ -666,11 +777,11 @@ export function PlanBuilderView({
 
           {/* Sticky Bottom Bar matching Figma Back / Continue */}
           <div className="fixed right-0 bottom-0 left-0 z-20 border-t border-[#ebe0c9] bg-white px-4 py-3">
-            <div className="mx-auto flex max-w-[720px] items-center justify-between gap-4">
+            <div className="mx-auto flex max-w-[660px] items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="w-40 rounded-full border border-[#ebe0c9] bg-white py-2.5 text-sm font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
+                className="w-40 cursor-pointer rounded-full border border-[#ebe0c9] bg-white py-2.5 text-sm font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
               >
                 Back
               </button>
@@ -678,7 +789,7 @@ export function PlanBuilderView({
                 type="button"
                 disabled={savingPrefs}
                 onClick={() => void handleSaveCustomizeAndContinue()}
-                className="w-48 rounded-full bg-[#414c3c] py-2.5 text-sm font-medium text-white hover:bg-[#323b2e] disabled:opacity-60"
+                className="w-48 cursor-pointer rounded-full bg-[#414c3c] py-2.5 text-sm font-medium text-white hover:bg-[#323b2e] disabled:opacity-60"
               >
                 {savingPrefs ? "Saving..." : "Continue"}
               </button>
@@ -687,17 +798,17 @@ export function PlanBuilderView({
         </div>
       ) : null}
 
-      {/* SCREEN 3: Delivery Schedule, PIN & Live Price Quote */}
+      {/* SCREEN 3: Delivery (Figma 1696:156961 + 05b Sticky Price) */}
       {step === 3 ? (
-        <div className="mx-auto max-w-[720px] space-y-5">
+        <div className="mx-auto max-w-[660px] space-y-[16px] pb-48">
           <div className="grid grid-cols-3 gap-2">
             <div className="h-[3px] rounded-full bg-[#414c3c]" />
             <div className="h-[3px] rounded-full bg-[#414c3c]" />
             <div className="h-[3px] rounded-full bg-[#e6dfd1]" />
           </div>
 
-          <h1 className="text-[22px] font-medium text-[#414c3c]">
-            Delivery Schedule &amp; Price Quote
+          <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
+            Delivery
           </h1>
 
           {error ? (
@@ -707,165 +818,488 @@ export function PlanBuilderView({
             />
           ) : null}
 
-          <section className="space-y-5 rounded-[16px] border border-[#ebe0c9] bg-white p-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-sm font-medium">Start date</label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#ebe0c9] px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Delivery days</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={180}
-                  value={deliveryDaysCount}
-                  onChange={(e) => setDeliveryDaysCount(Number(e.target.value))}
-                  className="mt-1 w-full rounded-xl border border-[#ebe0c9] px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
+          {/* Card 1: Contact Details */}
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Contact Details
+            </h2>
+            <input
+              type="tel"
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="+91 Enter Mobile Number"
+              className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </section>
 
-            <div>
-              <p className="text-sm font-medium">Delivery weekdays</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {WEEKDAY_LABELS.map((w) => (
+          {/* Card 2: Select Duration */}
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Select Duration
+            </h2>
+            <div className="space-y-[10px]">
+              {DURATION_OPTIONS.map((dur) => {
+                const selected = selectedDuration === dur.id;
+                const durMeals = dur.isTrial ? 1 : dur.days * mealsPerDayCount;
+                const durTotalInr = dur.isTrial ? 99 : durMeals * dur.rateInr;
+                return (
                   <button
-                    key={w.id}
+                    key={dur.id}
                     type="button"
+                    onClick={() => {
+                      setSelectedDuration(dur.id);
+                      setDeliveryDaysCount(dur.days);
+                      setQuote(null);
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-left transition ${
+                      selected
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-[10px]">
+                      <OptionCheckCircle selected={selected} />
+                      <span className="text-[15px] font-medium text-[#414c3c]">{dur.label}</span>
+                      {dur.saveLabel ? (
+                        <span className="rounded-[6px] bg-[#ebffee] px-[6px] py-[3px] text-[12px] font-medium text-[#1f8a5c]">
+                          {dur.saveLabel}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-[15px] font-medium text-[#1a1818]">
+                        {dur.isTrial ? "₹99 once" : `₹${dur.rateInr}/meal`}
+                      </span>
+                      {!dur.isTrial ? (
+                        <span className="block text-[13px] text-[#7b7b7b]">
+                          ₹{durTotalInr.toLocaleString("en-IN")} · {durMeals} meals
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Card 3: Select Days */}
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+                Select Days
+              </h2>
+              <span className="text-[12px] text-[#7b7b7b]">Select Minimum of 5 Days</span>
+            </div>
+            <div className="grid grid-cols-7 gap-[8px]">
+              {WEEKDAY_LABELS.map((w) => {
+                const selected = weekdays.includes(w.id);
+                return (
+                  <button
+                    key={`${w.id}-${w.name}`}
+                    type="button"
+                    aria-label={w.name}
                     onClick={() => toggleWeekday(w.id)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
-                      weekdays.includes(w.id)
-                        ? "border-[#414c3c] bg-[#414c3c] text-white"
-                        : "border-[#ebe0c9] bg-white text-[#414c3c]"
+                    className={`cursor-pointer rounded-[12px] border py-[10px] text-center text-[15px] font-medium text-[#414c3c] transition ${
+                      selected
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
                     {w.label}
                   </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Card 4: Plan Start Date */}
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Plan Start Date
+            </h2>
+            <label className="relative inline-flex cursor-pointer items-center gap-[8px] rounded-full border border-[#414c3c] px-[16px] py-[10px] text-[15px] font-medium text-[#414c3c]">
+              <span aria-hidden="true">📅</span>
+              <span>{formatDisplayDate(startDate)}</span>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+            </label>
+            <div className="text-[12px] leading-[17px] text-[#414c3c]">
+              <p>
+                Your first meal arrives on{" "}
+                <strong className="font-medium">{formatDisplayDate(startDate)}</strong>.
+              </p>
+              <p>Pause, skip or reschedule meals up to 6 hours before dispatch.</p>
+            </div>
+          </section>
+
+          {/* Card 5: Delivery Details */}
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Delivery Details
+            </h2>
+
+            <p className="text-[16px] font-medium text-[#414c3c]">Label</p>
+            <div className="grid grid-cols-3 gap-[10px]">
+              {ADDRESS_LABELS.map((lbl) => {
+                const selected = addressLabel === lbl;
+                return (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => setAddressLabel(lbl)}
+                    className={`flex cursor-pointer items-center gap-[10px] rounded-[12px] border px-[12px] py-[10px] text-[15px] font-medium text-[#414c3c] transition ${
+                      selected
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
+                    }`}
+                  >
+                    <OptionCheckCircle selected={selected} />
+                    <span>{lbl}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-[10px]">
+              <select
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] focus:border-[#414c3c] focus:outline-none"
+              >
+                {CITY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
-              </div>
-            </div>
+              </select>
 
-            <div>
-              <p className="text-sm font-medium">Delivery preference</p>
-              <div className="mt-2 flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="delPref"
-                    checked={deliveryPreference === "separate"}
-                    onChange={() => setDeliveryPreference("separate")}
-                  />
-                  Separate deliveries
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="delPref"
-                    checked={deliveryPreference === "consolidated"}
-                    onChange={() => setDeliveryPreference("consolidated")}
-                  />
-                  Single combined delivery
-                </label>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label className="block text-sm font-medium">Delivery PIN code</label>
+              <div className="flex gap-2">
                 <input
                   value={pinCode}
                   onChange={(e) => setPinCode(e.target.value)}
-                  placeholder="Enter 6-digit PIN"
-                  className="mt-1 w-full rounded-xl border border-[#ebe0c9] px-3 py-2 text-sm"
+                  placeholder="Enter Pincode"
+                  maxLength={6}
+                  className="flex-1 rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Coupon code</label>
-                <input
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  placeholder="Optional"
-                  className="mt-1 w-full rounded-xl border border-[#ebe0c9] px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="flex items-end">
                 <button
                   type="button"
                   onClick={fetchServerQuote}
-                  disabled={loadingQuote}
-                  className="w-full rounded-full bg-[#414c3c] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                  disabled={loadingQuote || pinCode.trim().length < 6}
+                  className="cursor-pointer rounded-[12px] border border-[#414c3c] px-4 text-[13px] font-medium text-[#414c3c] hover:bg-[#f2f5f1] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {loadingQuote ? "Checking..." : "Calculate price"}
+                  {loadingQuote ? "Checking..." : "Check PIN"}
+                </button>
+              </div>
+
+              <input
+                value={fullAddress}
+                onChange={(e) => setFullAddress(e.target.value)}
+                placeholder="Your full address"
+                className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
+              />
+
+              <input
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="Coupon code (optional)"
+                className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[14px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
+              />
+            </div>
+
+            <p className="pt-1 text-[16px] font-medium text-[#1a1818]">Delivery instructions</p>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-3">
+              {DELIVERY_INSTRUCTIONS.map((inst) => {
+                const selected = deliveryInstruction === inst;
+                return (
+                  <button
+                    key={inst}
+                    type="button"
+                    onClick={() => setDeliveryInstruction(inst)}
+                    className={`flex cursor-pointer items-center gap-[10px] rounded-[12px] border px-[12px] py-[10px] text-left text-[14px] font-medium text-[#414c3c] transition ${
+                      selected
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
+                    }`}
+                  >
+                    <OptionCheckCircle selected={selected} />
+                    <span>{inst}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Card 6: Delivery Preference */}
+          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+            <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
+              Delivery Preference
+            </h2>
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
+              {(
+                [
+                  { id: "separate", label: "Separate" },
+                  { id: "consolidated", label: "Combined" },
+                ] as const
+              ).map((pref) => {
+                const selected = deliveryPreference === pref.id;
+                return (
+                  <button
+                    key={pref.id}
+                    type="button"
+                    onClick={() => setDeliveryPreference(pref.id)}
+                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] font-medium text-[#414c3c] transition ${
+                      selected
+                        ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                        : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
+                    }`}
+                  >
+                    <span>{pref.label}</span>
+                    <OptionCheckCircle selected={selected} />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {quote ? (
+            <div className="rounded-[14px] border border-[#ebe0c9] bg-white p-4 text-xs text-[#414c3c]">
+              <span className="font-medium">
+                Serviceable via {quote.outletName} ({quote.locality})
+              </span>
+              {quote.couponDiscountPaise > 0 ? (
+                <span className="ml-2 text-emerald-700">
+                  · Coupon {quote.couponCode} applied (-{formatPaiseInr(quote.couponDiscountPaise)})
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Sticky Price + Back / Continue Footer (Figma 05b) */}
+          <div className="fixed right-0 bottom-0 left-0 z-20 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
+            <div className="bg-[#414c3c] px-4 py-2.5 text-[#f8f4ec]">
+              <div className="mx-auto flex max-w-[660px] items-center justify-between text-[15px]">
+                <span>
+                  {quote
+                    ? `${formatPaiseInr(quote.finalPayablePaise)} · ${quote.totalMeals} meals`
+                    : `₹${estimatedTotalInr.toLocaleString("en-IN")} · ${estimatedMeals} ${
+                        estimatedMeals === 1 ? "meal" : "meals"
+                      }`}
+                </span>
+                <span className="font-semibold text-[#e2e573]">
+                  {quote
+                    ? `${formatPaiseInr(quote.ratePerMealPaise)}/meal`
+                    : activeDuration.isTrial
+                      ? "₹99 once"
+                      : `₹${activeDuration.rateInr}/meal`}
+                </span>
+              </div>
+            </div>
+            <div className="border-t border-[#ebe0c9] bg-white px-4 py-3">
+              <div className="mx-auto flex max-w-[660px] items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="w-40 cursor-pointer rounded-full border border-[#414c3c] bg-white py-2.5 text-sm font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeliveryContinue()}
+                  className="inline-flex w-48 cursor-pointer items-center justify-center rounded-full bg-[#414c3c] py-2.5 text-sm font-medium text-white hover:bg-[#323b2e]"
+                >
+                  Continue
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      ) : null}
 
-            {meals.length > 0 ? (
-              <p className="text-xs text-[#5a6554]">
-                {meals.length} active meals matched to your dietary preferences.
-              </p>
-            ) : null}
+      {/* SCREEN 4: Summary (Figma 1696:155217) */}
+      {step === 4 ? (
+        <div className="mx-auto max-w-[660px] space-y-[16px] pb-48">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="h-[3px] rounded-full bg-[#414c3c]" />
+            <div className="h-[3px] rounded-full bg-[#414c3c]" />
+            <div className="h-[3px] rounded-full bg-[#414c3c]" />
+          </div>
 
-            {quote ? (
-              <div className="space-y-2 rounded-2xl bg-[#f8f4ec] p-5 text-sm">
-                <div className="flex justify-between">
-                  <span>Kitchen &amp; Area</span>
-                  <span className="font-semibold">
-                    {quote.outletName} ({quote.locality})
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Schedule</span>
-                  <span>
-                    {quote.actualDeliveryDays} days × {quote.mealsPerDay} meals/day ={" "}
-                    <strong>{quote.totalMeals} total meals</strong>
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Price Band {quote.isProposedRate ? "(Proposed)" : ""}</span>
-                  <span>
-                    {quote.bandName} · {formatPaiseInr(quote.ratePerMealPaise)} / meal
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Base Price</span>
-                  <span>{formatPaiseInr(quote.basePricePaise)}</span>
-                </div>
-                {quote.couponDiscountPaise > 0 ? (
-                  <div className="flex justify-between text-emerald-800">
-                    <span>Coupon ({quote.couponCode})</span>
-                    <span>-{formatPaiseInr(quote.couponDiscountPaise)}</span>
-                  </div>
-                ) : null}
-                <div className="flex justify-between border-t border-[#ebe0c9] pt-2 text-base font-bold">
-                  <span>Final Payable</span>
-                  <span>{formatPaiseInr(quote.finalPayablePaise)}</span>
-                </div>
-                <div className="pt-2">
-                  <Link
-                    href={goalId ? `/checkout?goalId=${encodeURIComponent(goalId)}` : "/checkout"}
-                    className="inline-block rounded-full bg-[#e2e573] px-5 py-2 text-xs font-bold text-[#414c3c]"
-                  >
-                    Continue to Checkout →
-                  </Link>
-                </div>
+          <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
+            Summary
+          </h1>
+
+          {/* Contact Details */}
+          <section className="space-y-1.5 rounded-[18px] bg-white px-[18px] py-[14px] text-[#414c3c]">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] leading-[26px] font-semibold">Contact Details</h2>
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className="cursor-pointer text-[15px] font-medium text-[#414c3c] hover:underline"
+              >
+                Edit
+              </button>
+            </div>
+            <p className="text-[15px] font-semibold">
+              {addressLabel} Contact
+            </p>
+            <p className="text-[14px]">
+              {contactPhone.trim() ? contactPhone : "+91 Mobile number not entered"}
+            </p>
+          </section>
+
+          {/* Plan Summary */}
+          <section className="space-y-1.5 rounded-[18px] bg-white px-[18px] py-[14px] text-[#414c3c]">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] leading-[26px] font-semibold">
+                {activeDietInfo.name} Meal
+              </h2>
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="cursor-pointer text-[15px] font-medium text-[#414c3c] hover:underline"
+              >
+                Edit
+              </button>
+            </div>
+            <p className="text-[14px]">
+              {MEAL_SLOT_OPTIONS.filter((s) => mealSlots.includes(s.id))
+                .map((s) => s.label)
+                .join(", ") || "Lunch"}
+              , {serveQuantity} {serveQuantity === 1 ? "Meal" : "Meals"}, {activeDietInfo.calories}
+            </p>
+            <p className="text-[14px]">
+              {quote ? quote.totalMeals : estimatedMeals} meals ×{" "}
+              {quote
+                ? formatPaiseInr(quote.ratePerMealPaise)
+                : activeDuration.isTrial
+                  ? "₹99 once"
+                  : `₹${activeDuration.rateInr}`}{" "}
+              · Starts {formatDisplayDate(startDate)}
+            </p>
+          </section>
+
+          {/* Delivery Address */}
+          <section className="space-y-1.5 rounded-[18px] bg-white px-[18px] py-[14px] text-[#414c3c]">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] leading-[26px] font-semibold">Delivery Address</h2>
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className="cursor-pointer text-[15px] font-medium text-[#414c3c] hover:underline"
+              >
+                Edit
+              </button>
+            </div>
+            <p className="text-[14px]">
+              {fullAddress.trim() ? fullAddress : `${addressLabel} address not entered yet`}
+            </p>
+            <p className="text-[14px]">
+              {city}
+              {pinCode.trim() ? `, ${pinCode.trim()}` : ""}
+            </p>
+          </section>
+
+          {/* Meal Delivery Times */}
+          <section className="space-y-2 rounded-[18px] bg-white px-[18px] py-[14px] text-[#414c3c]">
+            <h2 className="text-[18px] leading-[26px] font-semibold">Meal Delivery Times</h2>
+            {(mealSlots.length > 0
+              ? MEAL_SLOT_OPTIONS.filter((s) => mealSlots.includes(s.id))
+              : [MEAL_SLOT_OPTIONS[1]!]
+            ).map((slot) => (
+              <div key={slot.id} className="flex items-center justify-between text-[15px]">
+                <span className="text-[14px]">{slot.label}</span>
+                <span className="font-medium">{slot.window}</span>
+              </div>
+            ))}
+          </section>
+
+          {/* Price Breakdown */}
+          <section className="space-y-2 rounded-[18px] bg-white px-[18px] py-[14px] text-[16px] text-[#1a1818]">
+            <div className="flex items-center justify-between">
+              <span>Order total</span>
+              <span>
+                {quote
+                  ? formatPaiseInr(quote.basePricePaise)
+                  : `₹${estimatedTotalInr.toLocaleString("en-IN")}`}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Delivery fee</span>
+              <span>0.00</span>
+            </div>
+            {quote && quote.couponDiscountPaise > 0 ? (
+              <div className="flex items-center justify-between text-emerald-700">
+                <span>Coupon ({quote.couponCode})</span>
+                <span>-{formatPaiseInr(quote.couponDiscountPaise)}</span>
               </div>
             ) : null}
-
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="rounded-full border border-[#ebe0c9] px-5 py-2 text-sm"
-            >
-              ← Back to Customize
-            </button>
+            <div className="flex items-center justify-between">
+              <span>Sub Total</span>
+              <span>
+                {quote
+                  ? formatPaiseInr(quote.finalPayablePaise)
+                  : `₹${estimatedTotalInr.toLocaleString("en-IN")}`}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>GST</span>
+              <span>₹0</span>
+            </div>
+            <div className="h-px bg-[#ebe0c9]" />
+            <div className="flex items-center justify-between pt-1 font-medium">
+              <span>Total</span>
+              <span>
+                {quote
+                  ? formatPaiseInr(quote.finalPayablePaise)
+                  : `₹${estimatedTotalInr.toLocaleString("en-IN")}`}
+              </span>
+            </div>
           </section>
+
+          {/* Sticky Price + Back / Proceed to Checkout Footer */}
+          <div className="fixed right-0 bottom-0 left-0 z-20 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
+            <div className="bg-[#414c3c] px-4 py-2.5 text-[#f8f4ec]">
+              <div className="mx-auto flex max-w-[660px] items-center justify-between text-[15px]">
+                <span>
+                  {quote
+                    ? `${formatPaiseInr(quote.finalPayablePaise)} · ${quote.totalMeals} meals`
+                    : `₹${estimatedTotalInr.toLocaleString("en-IN")} · ${estimatedMeals} ${
+                        estimatedMeals === 1 ? "meal" : "meals"
+                      }`}
+                </span>
+                <span className="font-semibold text-[#e2e573]">
+                  {quote
+                    ? `${formatPaiseInr(quote.ratePerMealPaise)}/meal`
+                    : activeDuration.isTrial
+                      ? "₹99 once"
+                      : `₹${activeDuration.rateInr}/meal`}
+                </span>
+              </div>
+            </div>
+            <div className="border-t border-[#ebe0c9] bg-white px-4 py-3">
+              <div className="mx-auto flex max-w-[660px] items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="w-40 cursor-pointer rounded-full border border-[#414c3c] bg-white py-2.5 text-sm font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
+                >
+                  Back
+                </button>
+                <Link
+                  href={goalId ? `/checkout?goalId=${encodeURIComponent(goalId)}` : "/checkout"}
+                  className="inline-flex w-48 items-center justify-center rounded-full bg-[#414c3c] py-2.5 text-sm font-medium text-white hover:bg-[#323b2e]"
+                >
+                  Proceed to Checkout
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       ) : null}
     </main>

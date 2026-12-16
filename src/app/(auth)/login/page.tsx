@@ -8,7 +8,7 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const params = await searchParams;
-  const nextPath = params.next && params.next.startsWith("/") ? params.next : "/plans";
+  const nextPath = params.next && params.next.startsWith("/") ? params.next : "/dashboard";
 
   return (
     <>

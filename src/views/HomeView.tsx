@@ -75,7 +75,7 @@ export function HomeView({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
       <MobileLoginModal
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
-        nextPath="/plans"
+        nextPath="/dashboard"
       />
     </main>
   );

@@ -4,6 +4,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const updateProfileSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter your full name.").max(100),
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address.")
+    .optional()
+    .or(z.literal("")),
   phone: z
     .string()
     .trim()
@@ -161,7 +167,7 @@ export const ProfileModel = {
       {
         id: userId,
         full_name: input.fullName,
-        email,
+        email: input.email ? input.email : email,
         phone: input.phone ? input.phone : null,
         updated_at: new Date().toISOString(),
       },
@@ -193,6 +199,16 @@ export const ProfileModel = {
 
   async createAddress(userId: string, input: CreateAddressInput): Promise<string> {
     const supabase = await createSupabaseServerClient();
+
+    // Ensure customer row exists before inserting address (FK: addresses.customer_id -> customers.id)
+    await supabase.from("customers").upsert(
+      {
+        id: userId,
+        full_name: input.recipientName || "Dr Diet Customer",
+        phone: input.phone || null,
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
 
     if (input.isDefault) {
       await supabase

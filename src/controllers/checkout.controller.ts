@@ -5,6 +5,7 @@ import { createCheckoutSchema, simulatePaymentSchema, CheckoutModel } from "@/mo
 import { CheckoutService } from "@/services/checkout.service";
 import { MockPaymentAdapter } from "@/integrations/payment/mockPayment.adapter";
 import { AppError, toErrorResponse } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 
 const webhookSchema = z.object({
   providerEventId: z.string().min(3),
@@ -25,6 +26,9 @@ export const CheckoutController = {
       const result = await CheckoutService.startCheckout(user.id, parsed.data);
       return { status: 201, body: { ok: true, data: result } };
     } catch (error) {
+      logger.warn("Create checkout failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
       return toErrorResponse(error);
     }
   },
@@ -45,6 +49,9 @@ export const CheckoutController = {
 
       return { status: 200, body: { ok: true, data: result } };
     } catch (error) {
+      logger.warn("Simulate payment failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
       return toErrorResponse(error);
     }
   },
@@ -73,6 +80,9 @@ export const CheckoutController = {
 
       return { status: 200, body: { ok: true, data: result } };
     } catch (error) {
+      logger.warn("Simulate payment failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
       return toErrorResponse(error);
     }
   },

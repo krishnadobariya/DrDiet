@@ -6,7 +6,9 @@ import { ProfileService } from "@/services/profile.service";
 import { MealService } from "@/services/meal.service";
 import { AppError, toErrorResponse } from "@/lib/errors";
 
-const idSchema = z.string().uuid("Invalid meal ID.");
+const idSchema = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Invalid meal ID.");
 const statusSchema = z.object({
   status: z.enum(["draft", "active", "archived"]),
   reason: z.string().trim().min(3, "Please enter a short reason.").max(250),

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import React from "react";
 import { Instrument_Serif, Inter } from "next/font/google";
 import "./globals.css";
+import { OfflineBanner } from "@/components/OfflineBanner";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -27,7 +28,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${instrumentSerif.variable}`}>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <OfflineBanner />
+        {children}
+      </body>
     </html>
   );
 }

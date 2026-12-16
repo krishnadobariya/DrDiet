@@ -9,13 +9,20 @@ const LEFT_LINKS = [
   { href: "/", label: "Home" },
   { href: "/#how-it-works", label: "About" },
   { href: "/meals", label: "Menu" },
-  { href: "/dashboard", label: "Locations" },
+  { href: "/#locations", label: "Locations" },
 ];
 
 const RIGHT_LINKS = [
   { href: "/plans", label: "Subscription" },
   { href: "/login", label: "Join Us ⌄" },
   { href: "/wallet", label: "Wallet" },
+];
+
+const LOGGED_IN_LINKS = [
+  { href: "/dashboard", label: "Home" },
+  { href: "/my-meals", label: "My Meals" },
+  { href: "/orders", label: "Orders" },
+  { href: "/profile", label: "Profile" },
 ];
 
 const ADMIN_LINKS = [
@@ -71,6 +78,69 @@ export function AppNav({
     );
   }
 
+  if (isLoggedIn) {
+    return (
+      <header className="sticky top-0 z-30 border-b border-[#ebe0c9] bg-white">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-4 px-6 md:px-[5.83vw]">
+          <Link href="/dashboard" className="shrink-0">
+            <Image
+              src="/images/dr-diet-logo.png"
+              alt="DR. DIET"
+              width={97}
+              height={42}
+              priority
+              className="h-[42px] w-[97.3px] object-contain"
+            />
+          </Link>
+
+          <nav
+            aria-label="Customer navigation"
+            className="flex items-center gap-6 text-[15px] md:gap-8"
+          >
+            {LOGGED_IN_LINKS.map((item) => {
+              const active =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard" || pathname === "/"
+                  : item.href.startsWith("/dashboard#")
+                    ? false
+                    : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={`whitespace-nowrap transition hover:text-[#414c3c] ${
+                    active ? "font-semibold text-[#414c3c]" : "font-normal text-[#7b7b7b]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <Link
+            href="/notifications"
+            aria-label="Notifications"
+            className="inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#f8f4ec] text-[#414c3c] transition hover:brightness-95"
+          >
+            <svg
+              className="h-[20px] w-[20px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+          </Link>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="sticky top-0 z-30 bg-white">
       {/* Offer strip matching Figma 1691:209225 */}
@@ -90,17 +160,23 @@ export function AppNav({
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-3 md:h-[72px] md:flex-nowrap md:gap-[68px] md:px-[5.83vw] md:py-0">
           {/* Primary navigation (left) */}
           <nav aria-label="Primary left" className="flex flex-1 flex-wrap items-center justify-between gap-4 text-[14px] text-[#414c3c]">
-            {LEFT_LINKS.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={`whitespace-nowrap transition hover:opacity-75 ${
-                  pathname === item.href ? "font-semibold" : "font-normal"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {LEFT_LINKS.map((item) => {
+              const active =
+                item.href === "/"
+                  ? pathname === "/" || pathname.startsWith("/dashboard")
+                  : pathname === item.href;
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={`whitespace-nowrap py-[10px] transition hover:opacity-75 ${
+                    active ? "border-b-2 border-[#414c3c] font-semibold" : "font-normal"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Dr. Diet logo (center) */}
@@ -118,7 +194,7 @@ export function AppNav({
           {/* Secondary navigation (right) */}
           <div className="flex flex-1 flex-wrap items-center justify-between gap-4 text-[14px] text-[#414c3c]">
             {RIGHT_LINKS.map((item) => {
-              const active = pathname === "/" ? item.href === "/plans" : pathname.startsWith(item.href);
+              const active = pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.label}

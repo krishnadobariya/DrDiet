@@ -4,7 +4,7 @@ import React from "react";
 import { MobileLoginModal } from "@/components/MobileLoginModal";
 import { useRouter } from "next/navigation";
 
-export function LoginView({ nextPath = "/profile" }: { nextPath?: string }) {
+export function LoginView({ nextPath = "/dashboard" }: { nextPath?: string }) {
   const router = useRouter();
   return (
     <MobileLoginModal

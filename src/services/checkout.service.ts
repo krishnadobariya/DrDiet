@@ -1,6 +1,7 @@
 import "server-only";
 import { CheckoutModel, type CreateCheckoutInput } from "@/models/checkout.model";
 import { PricingService } from "@/services/pricing.service";
+import { SubscriptionService } from "@/services/subscription.service";
 import { getPaymentGateway, MockPaymentAdapter } from "@/integrations/payment/mockPayment.adapter";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { AppError } from "@/lib/errors";
@@ -176,6 +177,8 @@ export const CheckoutService = {
     if (error || !subscriptionId) {
       throw new AppError("INTERNAL_ERROR", error?.message ?? "Subscription activation failed.");
     }
+
+    await SubscriptionService.ensureUpcomingOrdersGenerated(subscriptionId as string);
 
     return {
       activated: true,

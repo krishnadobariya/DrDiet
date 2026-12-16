@@ -1,19 +1,143 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ProfileBundle } from "@/models/profile.model";
-import { EmptyState, ErrorState } from "@/components/StateBlocks";
+import type { DashboardBundle } from "@/models/subscription.model";
+import { formatPaiseInr } from "@/lib/money";
+import { ErrorState } from "@/components/StateBlocks";
 
 interface ProfileViewProps {
   initialData: ProfileBundle;
+  subscription?: DashboardBundle["subscription"];
   disclaimerText: string;
 }
 
-export function ProfileView({ initialData, disclaimerText }: ProfileViewProps) {
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "DD";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+}
+
+function formatInrClean(paise: number): string {
+  const formatted = formatPaiseInr(paise);
+  return formatted.endsWith(".00") ? formatted.slice(0, -3) : formatted;
+}
+
+function formatDisplayDate(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function MacroIcon({ kind }: { kind: "calories" | "protein" | "carbs" | "fats" }) {
+  if (kind === "calories") {
+    return (
+      <svg className="h-3.5 w-3.5 text-[#7b7b7b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2c1 4 4 6 4 10a4 4 0 1 1-8 0c0-2 1-4 2-6 0 2 1 3 2 3 0-3 0-5 0-7z" />
+      </svg>
+    );
+  }
+  if (kind === "protein") {
+    return (
+      <svg className="h-3.5 w-3.5 text-[#7b7b7b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+      </svg>
+    );
+  }
+  if (kind === "carbs") {
+    return (
+      <svg className="h-3.5 w-3.5 text-[#7b7b7b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 12h16M12 4v16M7 7l10 10M17 7L7 17" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="h-3.5 w-3.5 text-[#7b7b7b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+    </svg>
+  );
+}
+
+function MenuRowIcon({
+  kind,
+}: {
+  kind: "pause" | "payments" | "wallet" | "bell" | "refer" | "support" | "terms";
+}) {
+  const cls = "h-[18px] w-[18px] shrink-0 text-[#414c3c]";
+  switch (kind) {
+    case "pause":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <line x1="10" y1="9" x2="10" y2="15" />
+          <line x1="14" y1="9" x2="14" y2="15" />
+        </svg>
+      );
+    case "payments":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2H4z" />
+          <path d="M8 8h8M8 12h8M8 16h5" />
+        </svg>
+      );
+    case "wallet":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+          <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+          <path d="M18 12a2 2 0 0 0 0 4h4v-4z" />
+        </svg>
+      );
+    case "bell":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      );
+    case "refer":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="20 12 20 22 4 22 4 12" />
+          <rect x="2" y="7" width="20" height="5" />
+          <line x1="12" y1="22" x2="12" y2="7" />
+        </svg>
+      );
+    case "support":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+          <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+        </svg>
+      );
+    case "terms":
+      return (
+        <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      );
+  }
+}
+
+function isSyntheticPhoneEmail(email: string | null | undefined): boolean {
+  return Boolean(email && email.endsWith("@phone.drdiet.local"));
+}
+
+export function ProfileView({
+  initialData,
+  subscription = null,
+  disclaimerText,
+}: ProfileViewProps) {
   const router = useRouter();
   const [data, setData] = useState<ProfileBundle>(initialData);
   const [fullName, setFullName] = useState(initialData.customer.fullName);
+  const [email, setEmail] = useState(
+    isSyntheticPhoneEmail(initialData.customer.email) ? "" : (initialData.customer.email ?? "")
+  );
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [phone, setPhone] = useState(initialData.customer.phone ?? "");
   const [goalId, setGoalId] = useState(initialData.profile.goalId ?? "");
   const [dietId, setDietId] = useState(initialData.profile.dietaryPreferenceId ?? "");
@@ -25,6 +149,14 @@ export function ProfileView({ initialData, disclaimerText }: ProfileViewProps) {
     Boolean(initialData.profile.disclaimerAcceptedAt)
   );
 
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [addAddressOpen, setAddAddressOpen] = useState(false);
+  const [notificationsOn, setNotificationsOn] = useState(true);
+  const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
+  const [dob, setDob] = useState("1994-08-14");
+  const [heightCm, setHeightCm] = useState("176");
+  const [weightKg, setWeightKg] = useState("82");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
@@ -40,12 +172,31 @@ export function ProfileView({ initialData, disclaimerText }: ProfileViewProps) {
   const [pinCode, setPinCode] = useState("");
   const [addingAddr, setAddingAddr] = useState(false);
 
+  const activeGoalName =
+    data.options.goals.find((g) => g.id === goalId)?.name ?? "Weight Loss";
+  const activeDietName =
+    data.options.diets.find((d) => d.id === dietId)?.name ?? "Balanced";
+  const activeAllergenNames = data.options.allergens
+    .filter((a) => allergenIds.includes(a.id))
+    .map((a) => `No ${a.name}`);
+
+  const deliveredCount = subscription
+    ? Math.max(0, subscription.mealsPurchased - subscription.mealsRemaining)
+    : 0;
+  const totalMeals = subscription?.mealsPurchased ?? 0;
+  const progressPct =
+    totalMeals > 0 ? Math.min(100, Math.round((deliveredCount / totalMeals) * 100)) : 0;
+
   function toggleAllergen(id: string) {
     setAllergenIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
+    if (!acceptDisclaimer) {
+      setError("Please tick the nutrition disclaimer checkbox below before saving.");
+      return;
+    }
     setSaving(true);
     setError(null);
     setSavedMsg(null);
@@ -56,6 +207,7 @@ export function ProfileView({ initialData, disclaimerText }: ProfileViewProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName,
+          email: email.trim(),
           phone,
           goalId: goalId || null,
           dietaryPreferenceId: dietId || null,
@@ -71,6 +223,7 @@ export function ProfileView({ initialData, disclaimerText }: ProfileViewProps) {
       }
       setData(json.data);
       setSavedMsg("Profile and food preferences saved.");
+      setEditProfileOpen(false);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -107,6 +260,7 @@ export function ProfileView({ initialData, disclaimerText }: ProfileViewProps) {
       setLine1("");
       setLocality("");
       setPinCode("");
+      setAddAddressOpen(false);
       const refreshed = await fetch("/api/profile").then((r) => r.json());
       if (refreshed.ok) {
         setData(refreshed.data);
@@ -132,265 +286,855 @@ export function ProfileView({ initialData, disclaimerText }: ProfileViewProps) {
     router.refresh();
   }
 
-  return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text-primary)]">Your Profile &amp; Preferences</h1>
-          <p className="text-sm text-[var(--text-secondary)]">{data.customer.email}</p>
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="rounded-lg border border-[var(--border-subtle)] bg-white px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
-        >
-          Sign out
-        </button>
-      </div>
+  if (editProfileOpen) {
+    return (
+      <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6">
+        <form onSubmit={handleSaveProfile} className="mx-auto max-w-[660px] space-y-5">
+          <button
+            type="button"
+            onClick={() => {
+              setEditProfileOpen(false);
+              setError(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] bg-white px-4 py-3 text-left text-[15px] font-medium text-[#414c3c] shadow-xs hover:bg-[#f2f5f1]"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Edit Profile</span>
+          </button>
 
-      {error ? <ErrorState message={error} /> : null}
-      {savedMsg ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-          {savedMsg}
-        </div>
-      ) : null}
-
-      <form
-        onSubmit={handleSaveProfile}
-        className="space-y-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
-      >
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Personal &amp; Food Details</h2>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="fullName" className="block text-sm font-medium">
-              Full name
-            </label>
+          <label className="flex cursor-pointer flex-col items-center gap-2 pt-2">
+            <div className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-full bg-[#f2f5f1] text-[20px] font-semibold text-[#414c3c]">
+              {avatarPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarPreview} alt="Profile" className="h-full w-full object-cover" />
+              ) : (
+                getInitials(fullName || "Customer")
+              )}
+              <span className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[#ebe0c9] bg-white text-[#414c3c]">
+                <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+              </span>
+            </div>
+            <span className="text-[12px] font-medium text-[#414c3c] hover:underline">
+              Change Photo
+            </span>
             <input
-              id="fullName"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Enter your full name"
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setAvatarPreview(URL.createObjectURL(file));
+              }}
             />
-          </div>
-          <div>
-            <label htmlFor="phone" className="block text-sm font-medium">
-              Phone number
-            </label>
-            <input
-              id="phone"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 9876543210"
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="goal" className="block text-sm font-medium">
-              Health goal
-            </label>
-            <select
-              id="goal"
-              value={goalId}
-              onChange={(e) => setGoalId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-sm"
-            >
-              <option value="">Select a goal</option>
-              {data.options.goals.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="diet" className="block text-sm font-medium">
-              Diet preference
-            </label>
-            <select
-              id="diet"
-              value={dietId}
-              onChange={(e) => setDietId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-sm"
-            >
-              <option value="">Select diet</option>
-              {data.options.diets.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="spice" className="block text-sm font-medium">
-              Spice level
-            </label>
-            <select
-              id="spice"
-              value={spiceLevel}
-              onChange={(e) => setSpiceLevel(e.target.value as "" | "mild" | "medium" | "spicy")}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-sm"
-            >
-              <option value="">No preference</option>
-              <option value="mild">Mild</option>
-              <option value="medium">Medium</option>
-              <option value="spicy">Spicy</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <p className="text-sm font-medium text-[var(--text-primary)]">
-            Allergies (these ingredients will always be blocked from your meals)
-          </p>
-          <div className="mt-2 flex flex-wrap gap-3">
-            {data.options.allergens.map((al) => (
-              <label
-                key={al.id}
-                className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={allergenIds.includes(al.id)}
-                  onChange={() => toggleAllergen(al.id)}
-                />
-                {al.name}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[var(--bg-muted)] p-4 text-xs text-[var(--text-secondary)]">
-          <p className="font-semibold text-[var(--text-primary)]">Nutrition Disclaimer</p>
-          <p className="mt-1">{disclaimerText}</p>
-          <label className="mt-3 flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-            <input
-              type="checkbox"
-              checked={acceptDisclaimer}
-              onChange={(e) => setAcceptDisclaimer(e.target.checked)}
-            />
-            I understand and accept this nutrition disclaimer
           </label>
-        </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
-        >
-          {saving ? "Saving..." : "Save profile"}
-        </button>
-      </form>
+          {error ? <ErrorState message={error} /> : null}
 
-      <section className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Saved Delivery Addresses</h2>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-[13px] font-medium text-[#414c3c]">Full Name</label>
+              <input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+                className="mt-1.5 w-full rounded-[12px] border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+              />
+            </div>
 
-        {data.addresses.length === 0 ? (
-          <EmptyState
-            title="No saved addresses yet"
-            description="Add a delivery address below so we can check if your PIN code is serviceable."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {data.addresses.map((addr) => (
-              <div
-                key={addr.id}
-                className="flex items-start justify-between rounded-xl border border-[var(--border-subtle)] p-4 text-sm"
-              >
-                <div>
-                  <p className="font-semibold text-[var(--text-primary)]">
-                    {addr.label} {addr.isDefault ? "(Default)" : ""}
-                  </p>
-                  <p className="text-[var(--text-secondary)]">
-                    {addr.recipientName} · {addr.phone}
-                  </p>
-                  <p className="mt-1 text-[var(--text-secondary)]">
-                    {addr.line1}, {addr.locality}, {addr.city}, {addr.state} - {addr.pinCode}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveAddress(addr.id)}
-                  className="text-xs font-medium text-red-700 hover:underline"
+            <div>
+              <label className="block text-[13px] font-medium text-[#414c3c]">Mobile Number</label>
+              <div className="mt-1.5 flex items-center gap-2 rounded-[12px] border border-[#ebe0c9] bg-[#f2f5f1]/60 px-4 py-2.5">
+                <span className="text-[14px] text-[#7b7b7b]">+91</span>
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="98765 43210"
+                  className="flex-1 bg-transparent text-[14px] text-[#1a1818] focus:outline-none"
+                />
+                <span className="text-[12px] font-medium text-[#414c3c]">Change</span>
+              </div>
+              <p className="mt-1 text-[11px] text-[#7b7b7b]">
+                We&apos;ll send an OTP to verify a new number.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-[#414c3c]">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email address"
+                className="mt-1.5 w-full rounded-[12px] border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-[#414c3c]">Gender</label>
+              <div className="mt-1.5 grid grid-cols-3 gap-2.5">
+                {(["Male", "Female", "Other"] as const).map((g) => {
+                  const selected = gender === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGender(g)}
+                      className={`flex cursor-pointer items-center gap-2 rounded-[12px] border px-3 py-2.5 text-[13px] font-medium ${
+                        selected
+                          ? "border-[#414c3c] bg-[#f2f5f1] text-[#414c3c]"
+                          : "border-[#ebe0c9] bg-white text-[#7b7b7b]"
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] ${
+                          selected
+                            ? "bg-[#414c3c] text-white"
+                            : "border border-[#d8d3c8] text-transparent"
+                        }`}
+                      >
+                        ✓
+                      </span>
+                      <span>{g}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-[#414c3c]">Date of Birth</label>
+              <input
+                type="date"
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                className="mt-1.5 w-full rounded-[12px] border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[13px] font-medium text-[#414c3c]">Height (cm)</label>
+                <input
+                  value={heightCm}
+                  onChange={(e) => setHeightCm(e.target.value)}
+                  className="mt-1.5 w-full rounded-[12px] border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium text-[#414c3c]">Weight (kg)</label>
+                <input
+                  value={weightKg}
+                  onChange={(e) => setWeightKg(e.target.value)}
+                  className="mt-1.5 w-full rounded-[12px] border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Goal, Diet, Spice & Allergens */}
+            <div className="space-y-3 rounded-[16px] border border-[#ebe0c9] bg-white p-4">
+              <p className="text-[14px] font-medium text-[#414c3c]">Nutrition Preferences</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <select
+                  value={goalId}
+                  onChange={(e) => setGoalId(e.target.value)}
+                  className="rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
                 >
-                  Remove
-                </button>
+                  <option value="">Select goal</option>
+                  {data.options.goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={dietId}
+                  onChange={(e) => setDietId(e.target.value)}
+                  className="rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Select diet</option>
+                  {data.options.diets.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={spiceLevel}
+                  onChange={(e) =>
+                    setSpiceLevel(e.target.value as "" | "mild" | "medium" | "spicy")
+                  }
+                  className="rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Any spice</option>
+                  <option value="mild">Mild</option>
+                  <option value="medium">Medium</option>
+                  <option value="spicy">Spicy</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {data.options.allergens.map((a) => {
+                  const selected = allergenIds.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => toggleAllergen(a.id)}
+                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium ${
+                        selected
+                          ? "border-[#414c3c] bg-[#414c3c] text-white"
+                          : "border-[#ebe0c9] bg-white text-[#414c3c]"
+                      }`}
+                    >
+                      {a.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                className={`rounded-[10px] border p-3 text-xs ${
+                  !acceptDisclaimer && error
+                    ? "border-red-300 bg-red-50 text-red-900"
+                    : "border-transparent bg-[#f8f4ec] text-[#5a6554]"
+                }`}
+              >
+                <p>{disclaimerText}</p>
+                <label className="mt-2 flex cursor-pointer items-center gap-2 font-medium text-[#414c3c]">
+                  <input
+                    type="checkbox"
+                    checked={acceptDisclaimer}
+                    onChange={(e) => {
+                      setAcceptDisclaimer(e.target.checked);
+                      if (e.target.checked) setError(null);
+                    }}
+                  />
+                  I understand and accept the nutrition disclaimer.
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div className="fixed right-0 bottom-0 left-0 z-20 border-t border-[#ebe0c9] bg-white px-4 py-3">
+            <div className="mx-auto flex max-w-[660px] justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-w-[180px] cursor-pointer rounded-full bg-[#414c3c] px-6 py-2.5 text-[14px] font-medium text-white hover:bg-[#323b2e] disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-[660px] space-y-4">
+        <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
+          My Profile
+        </h1>
+
+        {error ? <ErrorState message={error} /> : null}
+        {savedMsg ? (
+          <div className="rounded-[12px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            {savedMsg}
+          </div>
+        ) : null}
+
+        {/* Customer Identity Card */}
+        <section className="flex items-center justify-between gap-4 rounded-[16px] border border-[#ebe0c9] bg-white p-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#f2f5f1] text-[18px] font-semibold text-[#414c3c]">
+              {avatarPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarPreview} alt="Profile" className="h-full w-full object-cover" />
+              ) : (
+                getInitials(data.customer.fullName || "Customer")
+              )}
+            </div>
+            <div>
+              <p className="text-[16px] font-medium text-[#1a1818]">
+                {data.customer.fullName || "Dr Diet Customer"}
+              </p>
+              <p className="text-[13px] text-[#7b7b7b]">
+                {data.customer.phone ?? "No phone saved"}
+              </p>
+              {data.customer.email && !isSyntheticPhoneEmail(data.customer.email) ? (
+                <p className="text-[13px] text-[#7b7b7b]">{data.customer.email}</p>
+              ) : null}
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Edit Profile"
+            onClick={() => setEditProfileOpen((v) => !v)}
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-[#ebe0c9] bg-[#f8f4ec] text-sm text-[#414c3c] hover:bg-[#f2f5f1]"
+          >
+            ✎
+          </button>
+        </section>
+
+        {/* Active Plan Card */}
+        {subscription ? (
+          <section className="flex flex-col">
+            <div className="relative z-10 space-y-3 rounded-[18px] bg-[#414c3c] px-5 py-5 text-white">
+              <p className="text-[12px] text-[#e2e573]">
+                Active Plan | {subscription.deliveryPreference === "consolidated" ? "Combined" : "Separate"} · Mon–Fri
+              </p>
+              <div className="space-y-1">
+                <h2 className="text-[22px] leading-[28px] font-medium text-white">
+                  {subscription.bandName ?? "Monthly Plan"} · {activeGoalName}
+                </h2>
+                <p className="text-[13px] text-[#f8f4ec]">
+                  {subscription.finalPaidPaise !== null && subscription.mealsPurchased > 0
+                    ? `${formatInrClean(Math.round(subscription.finalPaidPaise / subscription.mealsPurchased))}/meal · ${formatInrClean(subscription.finalPaidPaise)} · `
+                    : ""}
+                  {subscription.mealsPurchased} meals
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-full bg-[#e2e573] px-2.5 py-0.5 text-[11px] font-medium text-[#414c3c]">
+                  Status: {subscription.status}
+                </span>
+                <span className="rounded-full bg-[#e2e573] px-2.5 py-0.5 text-[11px] font-medium text-[#414c3c]">
+                  Renews {formatDisplayDate(subscription.endDate)}
+                </span>
+              </div>
+              <div className="pt-1">
+                <Link
+                  href="/profile/plan"
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
+                >
+                  <span>Manage Plan</span>
+                  <span aria-hidden="true">›</span>
+                </Link>
+              </div>
+            </div>
+            <div className="-mt-3 space-y-1.5 rounded-b-[18px] bg-[#e2e573] px-5 pt-5 pb-3 text-[12px] font-medium text-[#414c3c]">
+              <div className="flex items-center justify-between">
+                <span>
+                  {deliveredCount} of {totalMeals} meals delivered
+                </span>
+                <span>{subscription.mealsRemaining} left</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/60">
+                <div
+                  className="h-full rounded-full bg-[#414c3c]"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section className="flex items-center justify-between gap-4 rounded-[16px] bg-[#414c3c] p-5 text-white">
+            <div>
+              <p className="text-[12px] text-[#e2e573]">No Active Plan</p>
+              <p className="text-[18px] font-medium">Start your personalised meal plan</p>
+            </div>
+            <Link
+              href="/"
+              className="rounded-full bg-[#e2e573] px-4 py-2 text-[13px] font-medium text-[#414c3c]"
+            >
+              Build Plan ›
+            </Link>
+          </section>
+        )}
+
+        {/* My Goals Card */}
+        <section className="space-y-3 rounded-[16px] border border-[#ebe0c9] bg-white p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[16px] font-medium text-[#1a1818]">My Goals</h2>
+            <Link
+              href="/profile/goals"
+              className="text-[13px] font-medium text-[#414c3c] hover:underline"
+            >
+              Edit
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {(
+              [
+                { kind: "calories", label: "Calories", value: "1,800 kcal" },
+                { kind: "protein", label: "Protein", value: "120 g" },
+                { kind: "carbs", label: "Carbs", value: "180 g" },
+                { kind: "fats", label: "Fats", value: "60 g" },
+              ] as const
+            ).map((m) => (
+              <div key={m.label} className="rounded-[10px] bg-[#f2f5f1] px-3 py-2.5">
+                <p className="flex items-center gap-1 text-[11px] text-[#7b7b7b]">
+                  <MacroIcon kind={m.kind} />
+                  <span>{m.label}</span>
+                </p>
+                <p className="mt-0.5 text-[15px] font-semibold text-[#1a1818]">{m.value}</p>
               </div>
             ))}
           </div>
-        )}
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-[8px] bg-[#f2f5f1] px-2.5 py-1 text-[12px] font-medium text-[#414c3c]">
+              {activeGoalName}
+            </span>
+            <span className="rounded-[8px] bg-[#f2f5f1] px-2.5 py-1 text-[12px] font-medium text-[#414c3c]">
+              {activeDietName}
+            </span>
+            {activeAllergenNames.map((name) => (
+              <span
+                key={name}
+                className="rounded-[8px] bg-[#f2f5f1] px-2.5 py-1 text-[12px] font-medium text-[#414c3c]"
+              >
+                {name}
+              </span>
+            ))}
+          </div>
+        </section>
 
-        <form onSubmit={handleAddAddress} className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-3">
-          <input
-            placeholder="Label (Home / Office)"
-            value={addrLabel}
-            onChange={(e) => setAddrLabel(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="Recipient name"
-            value={recipientName}
-            onChange={(e) => setRecipientName(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="Phone number"
-            value={addrPhone}
-            onChange={(e) => setAddrPhone(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="House / Flat / Street"
-            value={line1}
-            onChange={(e) => setLine1(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm sm:col-span-2"
-          />
-          <input
-            placeholder="Locality / Area"
-            value={locality}
-            onChange={(e) => setLocality(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="City"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="State"
-            value={stateName}
-            onChange={(e) => setStateName(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="6-digit PIN code"
-            value={pinCode}
-            onChange={(e) => setPinCode(e.target.value)}
-            required
-            pattern="\d{6}"
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          />
-          <div className="sm:col-span-3">
+        {/* Expandable Edit Profile & Allergens Form */}
+        {editProfileOpen ? (
+          <form
+            onSubmit={handleSaveProfile}
+            className="space-y-4 rounded-[16px] border border-[#ebe0c9] bg-white p-5"
+          >
+            <h3 className="text-[16px] font-medium text-[#414c3c]">
+              Edit Profile &amp; Preferences
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-[#414c3c]">Full name</label>
+                <input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                  className="mt-1 w-full rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#414c3c]">Phone number</label>
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="10-digit mobile number"
+                  className="mt-1 w-full rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-[#414c3c]">Health goal</label>
+                <select
+                  value={goalId}
+                  onChange={(e) => setGoalId(e.target.value)}
+                  className="mt-1 w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Select goal</option>
+                  {data.options.goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#414c3c]">Diet preference</label>
+                <select
+                  value={dietId}
+                  onChange={(e) => setDietId(e.target.value)}
+                  className="mt-1 w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Select diet</option>
+                  {data.options.diets.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#414c3c]">Spice level</label>
+                <select
+                  value={spiceLevel}
+                  onChange={(e) =>
+                    setSpiceLevel(e.target.value as "" | "mild" | "medium" | "spicy")
+                  }
+                  className="mt-1 w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Any</option>
+                  <option value="mild">Mild</option>
+                  <option value="medium">Medium</option>
+                  <option value="spicy">Spicy</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <p className="text-xs font-medium text-[#414c3c]">
+                Allergens (hard exclusions applied first)
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {data.options.allergens.map((a) => {
+                  const selected = allergenIds.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => toggleAllergen(a.id)}
+                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium ${
+                        selected
+                          ? "border-[#414c3c] bg-[#414c3c] text-white"
+                          : "border-[#ebe0c9] bg-white text-[#414c3c]"
+                      }`}
+                    >
+                      {a.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              className={`rounded-[10px] border p-3 text-xs ${
+                !acceptDisclaimer && error
+                  ? "border-red-300 bg-red-50 text-red-900"
+                  : "border-transparent bg-[#f8f4ec] text-[#5a6554]"
+              }`}
+            >
+              <p>{disclaimerText}</p>
+              <label className="mt-2 flex cursor-pointer items-center gap-2 font-medium text-[#414c3c]">
+                <input
+                  type="checkbox"
+                  checked={acceptDisclaimer}
+                  onChange={(e) => {
+                    setAcceptDisclaimer(e.target.checked);
+                    if (e.target.checked) setError(null);
+                  }}
+                />
+                I understand and accept the nutrition disclaimer.
+              </label>
+            </div>
+
+            {error ? (
+              <p className="text-xs font-medium text-red-700">{error}</p>
+            ) : null}
+
             <button
               type="submit"
-              disabled={addingAddr}
-              className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+              disabled={saving}
+              className="cursor-pointer rounded-full bg-[#414c3c] px-5 py-2 text-sm font-medium text-white disabled:opacity-60"
             >
-              {addingAddr ? "Adding address..." : "Add address"}
+              {saving ? "Saving..." : "Save Profile"}
+            </button>
+          </form>
+        ) : null}
+
+        {/* Saved Addresses Card */}
+        <section className="space-y-3 rounded-[16px] border border-[#ebe0c9] bg-white p-4">
+          <div className="flex items-center justify-between">
+            <Link href="/profile/addresses" className="text-[16px] font-medium text-[#1a1818] hover:underline">
+              Saved Addresses
+            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/profile/addresses/new"
+                className="text-[13px] font-medium text-[#414c3c] hover:underline"
+              >
+                + Add
+              </Link>
+              <Link
+                href="/profile/addresses"
+                className="text-[13px] text-[#7b7b7b] hover:text-[#1a1818]"
+              >
+                Manage ›
+              </Link>
+            </div>
+          </div>
+
+          {data.addresses.length === 0 ? (
+            <p className="text-sm text-[#7b7b7b]">No saved delivery addresses yet.</p>
+          ) : (
+            <div className="divide-y divide-[#ebe0c9]">
+              {data.addresses.map((addr) => (
+                <div key={addr.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f2f5f1] text-[#414c3c]">
+                      {addr.label.toLowerCase().includes("work") ? (
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="7" width="20" height="14" rx="2" />
+                          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                        </svg>
+                      ) : (
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z" />
+                          <path d="M9 21V13h6v8" />
+                        </svg>
+                      )}
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14px] font-medium text-[#1a1818]">
+                          {addr.label}
+                        </span>
+                        {addr.isDefault ? (
+                          <span className="rounded bg-[#e2e573] px-1.5 py-0.5 text-[10px] font-medium text-[#414c3c]">
+                            Default
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-[12px] text-[#7b7b7b]">
+                        {addr.line1}, {addr.locality}, {addr.city} {addr.pinCode}
+                      </p>
+                      {addr.instructions ? (
+                        <span className="mt-1 inline-block rounded-full bg-[#f2f5f1] px-2 py-0.5 text-[11px] text-[#414c3c]">
+                          ✓ {addr.instructions}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRemoveAddress(addr.id)}
+                    className="cursor-pointer text-xs text-red-700 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {addAddressOpen ? (
+            <form
+              onSubmit={handleAddAddress}
+              className="space-y-3 border-t border-[#ebe0c9] pt-3"
+            >
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <input
+                  value={addrLabel}
+                  onChange={(e) => setAddrLabel(e.target.value)}
+                  placeholder="Label (Home/Work)"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+                <input
+                  value={recipientName}
+                  onChange={(e) => setRecipientName(e.target.value)}
+                  placeholder="Recipient name"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+                <input
+                  value={addrPhone}
+                  onChange={(e) => setAddrPhone(e.target.value)}
+                  placeholder="Delivery phone"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <input
+                  value={line1}
+                  onChange={(e) => setLine1(e.target.value)}
+                  placeholder="Address line 1"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+                <input
+                  value={locality}
+                  onChange={(e) => setLocality(e.target.value)}
+                  placeholder="Locality (e.g. Koramangala)"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <input
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="City"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+                <input
+                  value={stateName}
+                  onChange={(e) => setStateName(e.target.value)}
+                  placeholder="State"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+                <input
+                  value={pinCode}
+                  onChange={(e) => setPinCode(e.target.value)}
+                  placeholder="6-digit PIN"
+                  required
+                  className="rounded-[10px] border border-[#ebe0c9] px-3 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={addingAddr}
+                className="cursor-pointer rounded-full bg-[#414c3c] px-4 py-2 text-xs font-medium text-white disabled:opacity-60"
+              >
+                {addingAddr ? "Adding..." : "Save Address"}
+              </button>
+            </form>
+          ) : null}
+        </section>
+
+        {/* Settings & Actions List Card */}
+        <section className="divide-y divide-[#ebe0c9] rounded-[16px] border border-[#ebe0c9] bg-white px-4">
+          <Link
+            href="/profile/pause"
+            className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818] hover:text-[#414c3c]"
+          >
+            <span className="flex items-center gap-3">
+              <MenuRowIcon kind="pause" />
+              <span>Pause / Skip Meals</span>
+            </span>
+            <span className="text-[#7b7b7b]">›</span>
+          </Link>
+          <Link
+            href="/profile/payments"
+            className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818] hover:text-[#414c3c]"
+          >
+            <span className="flex items-center gap-3">
+              <MenuRowIcon kind="payments" />
+              <span>Payments &amp; Invoices</span>
+            </span>
+            <span className="text-[#7b7b7b]">›</span>
+          </Link>
+          <Link
+            href="/wallet"
+            className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818] hover:text-[#414c3c]"
+          >
+            <span className="flex items-center gap-3">
+              <MenuRowIcon kind="wallet" />
+              <span>Wallet &amp; Refunds</span>
+            </span>
+            <span className="text-[#7b7b7b]">›</span>
+          </Link>
+          <div className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818]">
+            <span className="flex items-center gap-3">
+              <MenuRowIcon kind="bell" />
+              <span>Notifications</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={notificationsOn}
+              onClick={() => setNotificationsOn((v) => !v)}
+              className={`relative inline-flex h-[22px] w-[38px] cursor-pointer items-center rounded-full transition ${
+                notificationsOn ? "bg-[#414c3c]" : "bg-[#d8d3c8]"
+              }`}
+            >
+              <span
+                className={`inline-block h-[16px] w-[16px] transform rounded-full bg-white transition ${
+                  notificationsOn ? "translate-x-[18px]" : "translate-x-[3px]"
+                }`}
+              />
             </button>
           </div>
-        </form>
-      </section>
-    </div>
+          <Link
+            href="/profile/refer"
+            className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818] hover:text-[#414c3c]"
+          >
+            <span className="flex items-center gap-3">
+              <MenuRowIcon kind="refer" />
+              <span>Refer &amp; Earn</span>
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="rounded bg-[#e2e573] px-2 py-0.5 text-[11px] font-medium text-[#414c3c]">
+                Get ₹500
+              </span>
+              <span className="text-[#7b7b7b]">›</span>
+            </span>
+          </Link>
+          <Link
+            href="/profile/help"
+            className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818] hover:text-[#414c3c]"
+          >
+            <span className="flex items-center gap-3">
+              <MenuRowIcon kind="support" />
+              <span>Help &amp; Support</span>
+            </span>
+            <span className="text-[#7b7b7b]">›</span>
+          </Link>
+          <Link
+            href="/profile/terms"
+            className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818] hover:text-[#414c3c]"
+          >
+            <span className="flex items-center gap-3">
+              <MenuRowIcon kind="terms" />
+              <span>Terms &amp; Privacy Policy</span>
+            </span>
+            <span className="text-[#7b7b7b]">›</span>
+          </Link>
+        </section>
+
+        <button
+          type="button"
+          onClick={() => setLogoutModalOpen(true)}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#414c3c] bg-white py-3 text-[15px] font-medium text-[#414c3c] hover:bg-[#f2f5f1]"
+        >
+          <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Log Out</span>
+        </button>
+
+        <p className="pb-4 text-center text-[11px] text-[#7b7b7b]">Version 1.0.0</p>
+      </div>
+
+      {/* Log Out Confirmation Modal (Figma Profile / Log Out) */}
+      {logoutModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => setLogoutModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto flex h-[56px] w-[56px] items-center justify-center rounded-full bg-[#e2e573] text-[#414c3c]">
+              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-[22px] leading-[28px] font-medium text-[#1a1818]">
+                Log out of Dr Diet?
+              </h2>
+              <p className="text-[13px] leading-[18px] text-[#7b7b7b]">
+                Your plan and meal schedule will keep running. You can log back in anytime with your
+                mobile number and OTP.
+              </p>
+            </div>
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#414c3c] py-2.5 text-[14px] font-medium text-white hover:bg-[#323b2e]"
+              >
+                <span>Log Out</span>
+                <span aria-hidden="true">↪</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLogoutModalOpen(false)}
+                className="w-full cursor-pointer rounded-full border border-[#ebe0c9] bg-white py-2.5 text-[14px] font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </main>
   );
 }

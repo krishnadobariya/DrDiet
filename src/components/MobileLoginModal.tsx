@@ -13,7 +13,7 @@ interface MobileLoginModalProps {
 export function MobileLoginModal({
   open,
   onClose,
-  nextPath = "/plans",
+  nextPath = "/dashboard",
 }: MobileLoginModalProps) {
   const router = useRouter();
   const [step, setStep] = useState<"mobile" | "otp" | "city">("mobile");

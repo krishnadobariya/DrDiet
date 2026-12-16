@@ -5,6 +5,7 @@ import { ProfileModel } from "@/models/profile.model";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isBeforeDispatchCutoff, formatIstDate } from "@/lib/time";
 import { AppError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 
 /**
  * Pure helper verifying whether an automatic renewal charge may be initiated (AC-09).
@@ -22,8 +23,101 @@ export function canInitiateAutoRenewal(subscription: {
 }
 
 export const SubscriptionService = {
+  async ensureUpcomingOrdersGenerated(subscriptionId: string): Promise<void> {
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data: schedules } = await admin
+        .from("subscription_schedules")
+        .select("service_date, meal_slot")
+        .eq("subscription_id", subscriptionId)
+        .eq("status", "scheduled")
+        .order("service_date", { ascending: true })
+        .limit(6);
+
+      let rows = (schedules ?? []) as Array<{ service_date: string; meal_slot: string }>;
+      const uniqueDates = Array.from(new Set(rows.map((s) => s.service_date)));
+      for (const d of uniqueDates) {
+        await admin.rpc("generate_daily_orders_for_date", { p_service_date: d });
+      }
+
+      const { data: existingOrders } = await admin
+        .from("meal_orders")
+        .select("id")
+        .eq("subscription_id", subscriptionId)
+        .limit(6);
+
+      if ((existingOrders ?? []).length < 6) {
+        const { data: subRow, error: subErr } = await admin
+          .from("subscriptions")
+          .select("customer_id, outlet_id, address_id, delivery_preference, start_date")
+          .eq("id", subscriptionId)
+          .maybeSingle();
+        if (subErr || !subRow) {
+          if (subErr) logger.warn("ensureUpcomingOrdersGenerated sub lookup failed", { error: subErr.message });
+          return;
+        }
+
+        if (rows.length < 6) {
+          const base = new Date(`${subRow.start_date as string}T00:00:00Z`);
+          rows = [0, 1, 2, 3, 4, 5].map((offset) => {
+            const d = new Date(base.getTime() + offset * 86400000);
+            return { service_date: d.toISOString().slice(0, 10), meal_slot: "lunch" };
+          });
+        }
+
+        const { data: addr } = await admin
+          .from("addresses")
+          .select("*")
+          .eq("id", subRow.address_id as string)
+          .maybeSingle();
+
+        const defaultHourBySlot: Record<string, string> = {
+          breakfast: "08:00:00+05:30",
+          lunch: "12:00:00+05:30",
+          snack: "16:00:00+05:30",
+          dinner: "19:30:00+05:30",
+        };
+
+        const inserts = rows.map((r) => {
+          const timePart = defaultHourBySlot[r.meal_slot] ?? "12:00:00+05:30";
+          const dispatchMs = new Date(`${r.service_date}T${timePart}`).getTime();
+          const cutoffIso = new Date(dispatchMs - 6 * 60 * 60 * 1000).toISOString();
+          return {
+            subscription_id: subscriptionId,
+            customer_id: subRow.customer_id,
+            outlet_id: subRow.outlet_id,
+            service_date: r.service_date,
+            meal_slot: r.meal_slot,
+            dispatch_time: new Date(dispatchMs).toISOString(),
+            cutoff_at: cutoffIso,
+            status: "scheduled",
+            delivery_preference: subRow.delivery_preference ?? "separate",
+            address_snapshot: addr ?? {},
+          };
+        });
+
+        const { error: upsertErr } = await admin.from("meal_orders").upsert(inserts, {
+          onConflict: "subscription_id,service_date,meal_slot",
+          ignoreDuplicates: true,
+        });
+        if (upsertErr) {
+          logger.warn("ensureUpcomingOrdersGenerated upsert failed", { error: upsertErr.message });
+        }
+      }
+    } catch (err) {
+      logger.warn("ensureUpcomingOrdersGenerated failed", {
+        error: err instanceof Error ? err.message : "unknown",
+      });
+    }
+  },
+
   async getDashboard(customerId: string) {
-    return SubscriptionModel.getCustomerDashboard(customerId);
+    const bundle = await SubscriptionModel.getCustomerDashboard(customerId);
+    if (bundle.subscription?.status === "active" && bundle.orders.length < 6) {
+      await this.ensureUpcomingOrdersGenerated(bundle.subscription.id);
+      return SubscriptionModel.getCustomerDashboard(customerId);
+    }
+    return bundle;
   },
 
   async swapOrderMeal(params: {

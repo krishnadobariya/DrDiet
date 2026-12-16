@@ -1,4 +1,5 @@
 import React from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { SubscriptionService } from "@/services/subscription.service";
@@ -14,9 +15,10 @@ export default async function DashboardPage() {
     redirect("/login?next=/dashboard");
   }
 
-  const [dashboard, profile] = await Promise.all([
+  const [dashboard, profile, cookieStore] = await Promise.all([
     SubscriptionService.getDashboard(user.id),
     ProfileService.getProfile(user.id, user.email),
+    cookies(),
   ]);
 
   const menu = await MealService.listPublicCatalogue({
@@ -32,6 +34,7 @@ export default async function DashboardPage() {
     <DashboardView
       initialData={dashboard}
       compatibleMeals={menu.recommended.map((r) => r.meal)}
+      initialSetupDismissed={cookieStore.get("drdiet_setup_dismissed")?.value === "1"}
     />
   );
 }

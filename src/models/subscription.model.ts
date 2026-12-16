@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logger";
 
 export const swapMealSchema = z.object({
   newMealId: z.string().uuid(),
@@ -76,7 +77,7 @@ export const SubscriptionModel = {
       | { band_name: string; final_paid_paise: number }
       | null;
 
-    const { data: orders } = await supabase
+    const { data: orders, error: ordersErr } = await supabase
       .from("meal_orders")
       .select(
         "id, service_date, meal_slot, dispatch_time, cutoff_at, status, delivery_preference, version, meal_selections ( meal_id, meal_snapshot, nutrition_snapshot )"
@@ -84,6 +85,10 @@ export const SubscriptionModel = {
       .eq("subscription_id", sub.id)
       .order("service_date", { ascending: true })
       .limit(28);
+
+    if (ordersErr) {
+      logger.warn("getCustomerDashboard meal_orders query failed", { error: ordersErr.message });
+    }
 
     const mappedOrders: DashboardOrderItem[] = (orders ?? []).map((o) => {
       const sel = o.meal_selections as unknown as {
