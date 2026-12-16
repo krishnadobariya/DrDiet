@@ -1,0 +1,37 @@
+import React from "react";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
+import { SubscriptionService } from "@/services/subscription.service";
+import { MealService } from "@/services/meal.service";
+import { ProfileService } from "@/services/profile.service";
+import { DashboardView } from "@/views/DashboardView";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login?next=/dashboard");
+  }
+
+  const [dashboard, profile] = await Promise.all([
+    SubscriptionService.getDashboard(user.id),
+    ProfileService.getProfile(user.id, user.email),
+  ]);
+
+  const menu = await MealService.listPublicCatalogue({
+    recommendation: {
+      goalId: profile.profile.goalId,
+      dietaryPreferenceId: profile.profile.dietaryPreferenceId,
+      spiceLevel: profile.profile.spiceLevel,
+      excludedAllergenIds: profile.selectedAllergenIds,
+    },
+  });
+
+  return (
+    <DashboardView
+      initialData={dashboard}
+      compatibleMeals={menu.recommended.map((r) => r.meal)}
+    />
+  );
+}
