@@ -1,26 +1,23 @@
 # Dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 
 # Next.js
-/.next/
-/out/
+.next/
+out/
 
 # Testing
-/coverage
-/playwright-report
-/test-results
+coverage/
+playwright-report/
+test-results/
 
 # Env files (never commit secrets)
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*.local
+src/.env
 
 # OS / Misc
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
 config.bat
-
-src/.env
