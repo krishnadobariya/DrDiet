@@ -7,6 +7,7 @@ import type { ProfileBundle } from "@/models/profile.model";
 import type { DashboardBundle } from "@/models/subscription.model";
 import { formatPaiseInr } from "@/lib/money";
 import { ErrorState } from "@/components/StateBlocks";
+import { StateBottomSheet } from "@/components/StateBottomSheet";
 
 interface ProfileViewProps {
   initialData: ProfileBundle;
@@ -150,9 +151,18 @@ export function ProfileView({
   );
 
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [changingPhone, setChangingPhone] = useState(false);
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneOtp, setPhoneOtp] = useState("");
+  const [phoneOtpError, setPhoneOtpError] = useState<string | null>(null);
+  const [phoneOtpBusy, setPhoneOtpBusy] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [addAddressOpen, setAddAddressOpen] = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(true);
+  const [notifSheetOpen, setNotifSheetOpen] = useState(false);
+  const [notifUpdates, setNotifUpdates] = useState({ sms: true, whatsapp: true, email: false });
+  const [notifOffers, setNotifOffers] = useState({ sms: false, whatsapp: false, email: false });
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
   const [dob, setDob] = useState("1994-08-14");
   const [heightCm, setHeightCm] = useState("176");
@@ -288,7 +298,7 @@ export function ProfileView({
 
   if (editProfileOpen) {
     return (
-      <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6">
+      <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-2 pb-28 sm:px-6 sm:pt-6">
         <form onSubmit={handleSaveProfile} className="mx-auto max-w-[660px] space-y-5">
           <button
             type="button"
@@ -296,13 +306,13 @@ export function ProfileView({
               setEditProfileOpen(false);
               setError(null);
             }}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] bg-white px-4 py-3 text-left text-[15px] font-medium text-[#414c3c] shadow-xs hover:bg-[#f2f5f1]"
+            className="fixed inset-x-0 top-0 z-40 flex h-[64px] w-full cursor-pointer items-center gap-2 border-b border-[#ebe0c9] bg-white px-4 text-left text-[15px] font-medium text-[#414c3c] shadow-xs hover:bg-[#f2f5f1] sm:static sm:h-auto sm:rounded-[12px] sm:border-0 sm:py-3"
           >
             <span aria-hidden="true">←</span>
             <span>Edit Profile</span>
           </button>
 
-          <label className="flex cursor-pointer flex-col items-center gap-2 pt-2">
+          <label className="!mt-2 flex cursor-pointer flex-col items-center gap-2 sm:!mt-5 sm:pt-2">
             <div className="relative flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-full bg-[#f2f5f1] text-[20px] font-semibold text-[#414c3c]">
               {avatarPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -310,7 +320,7 @@ export function ProfileView({
               ) : (
                 getInitials(fullName || "Customer")
               )}
-              <span className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[#ebe0c9] bg-white text-[#414c3c]">
+              <span className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#414c3c] text-white">
                 <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                   <circle cx="12" cy="13" r="4" />
@@ -346,19 +356,112 @@ export function ProfileView({
 
             <div>
               <label className="block text-[13px] font-medium text-[#414c3c]">Mobile Number</label>
-              <div className="mt-1.5 flex items-center gap-2 rounded-[12px] border border-[#ebe0c9] bg-[#f2f5f1]/60 px-4 py-2.5">
-                <span className="text-[14px] text-[#7b7b7b]">+91</span>
+              <div className="mt-1.5 flex items-center gap-2.5 rounded-[12px] border border-[#ebe0c9] bg-[#f2f5f1]/60 px-4 py-2.5 focus-within:border-[#414c3c]">
+                <span className="border-r border-[#ebe0c9] pr-2.5 text-[14px] text-[#7b7b7b]">+91</span>
                 <input
+                  type="tel"
+                  inputMode="numeric"
+                  readOnly={!changingPhone}
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                    setPhoneOtpError(null);
+                  }}
                   placeholder="98765 43210"
-                  className="flex-1 bg-transparent text-[14px] text-[#1a1818] focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] text-[#1a1818] focus:outline-none"
                 />
-                <span className="text-[12px] font-medium text-[#414c3c]">Change</span>
+                {!changingPhone ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChangingPhone(true);
+                      setPhoneOtpSent(false);
+                      setPhoneOtp("");
+                      setPhoneOtpError(null);
+                    }}
+                    className="shrink-0 cursor-pointer text-[12px] font-medium text-[#414c3c] hover:underline"
+                  >
+                    Change
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={phoneOtpBusy || phone.replace(/\D/g, "").length !== 10}
+                    onClick={async () => {
+                      const clean = phone.replace(/\D/g, "");
+                      setPhoneOtpBusy(true);
+                      setPhoneOtpError(null);
+                      try {
+                        const res = await fetch("/api/auth/mobile/send", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ phone: clean }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok) {
+                          setPhoneOtpError(json.error?.message ?? "Could not send OTP.");
+                          return;
+                        }
+                        setPhoneOtpSent(true);
+                      } catch {
+                        setPhoneOtpError("Network error. Please try again.");
+                      } finally {
+                        setPhoneOtpBusy(false);
+                      }
+                    }}
+                    className="shrink-0 cursor-pointer text-[12px] font-medium text-[#414c3c] underline disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {phoneOtpBusy ? "Sending..." : phoneOtpSent ? "Resend OTP" : "Send OTP"}
+                  </button>
+                )}
               </div>
-              <p className="mt-1 text-[11px] text-[#7b7b7b]">
-                We&apos;ll send an OTP to verify a new number.
-              </p>
+              {phoneOtpSent ? (
+                <div className="mt-2 space-y-1">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    disabled={phoneOtpBusy}
+                    value={phoneOtp}
+                    onChange={async (e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setPhoneOtp(digits);
+                      setPhoneOtpError(null);
+                      if (digits.length === 6) {
+                        setPhoneOtpBusy(true);
+                        try {
+                          const res = await fetch("/api/auth/mobile/verify", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ phone: phone.replace(/\D/g, ""), token: digits }),
+                          });
+                          const json = await res.json();
+                          if (!res.ok) {
+                            setPhoneOtpError(json.error?.message ?? "Incorrect OTP.");
+                            return;
+                          }
+                          setChangingPhone(false);
+                          setPhoneOtpSent(false);
+                          setPhoneOtp("");
+                        } catch {
+                          setPhoneOtpError("Network error. Please try again.");
+                        } finally {
+                          setPhoneOtpBusy(false);
+                        }
+                      }
+                    }}
+                    placeholder="Enter 6-digit OTP (DEMO: 111111)"
+                    className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-4 py-2 text-[13px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                  />
+                </div>
+              ) : null}
+              {phoneOtpError ? (
+                <p className="mt-1 text-[11px] font-medium text-red-600">{phoneOtpError}</p>
+              ) : (
+                <p className="mt-1 text-[11px] text-[#7b7b7b]">
+                  We&apos;ll send an OTP to verify a new number.
+                </p>
+              )}
             </div>
 
             <div>
@@ -516,24 +619,45 @@ export function ProfileView({
             </div>
           </div>
 
-          <div className="fixed right-0 bottom-0 left-0 z-20 border-t border-[#ebe0c9] bg-white px-4 py-3">
+          <div className="fixed right-0 bottom-0 left-0 z-40 rounded-t-[20px] border-t border-[#ebe0c9] bg-white px-4 py-3.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:z-20 sm:rounded-none sm:py-3 sm:shadow-none">
             <div className="mx-auto flex max-w-[660px] justify-end">
               <button
                 type="submit"
                 disabled={saving}
-                className="min-w-[180px] cursor-pointer rounded-full bg-[#414c3c] px-6 py-2.5 text-[14px] font-medium text-white hover:bg-[#323b2e] disabled:opacity-60"
+                className="w-full cursor-pointer rounded-full bg-[#414c3c] px-6 py-2.5 text-[14px] font-medium text-white hover:bg-[#323b2e] disabled:opacity-60 sm:w-auto sm:min-w-[180px]"
               >
                 {saving ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </div>
         </form>
-      </main>
+        {/* Delete your account? bottom sheet */}
+      <StateBottomSheet
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        title="Delete your account?"
+        descriptionLines={[
+          "We'll review your request first.",
+          "Some order and payment records may be kept where the law requires it.",
+        ]}
+        primaryAction={{
+          label: "Send request",
+          onClick: () => {
+            setDeleteAccountOpen(false);
+            setSavedMsg("Account deletion request submitted. Our team will review it shortly.");
+          },
+        }}
+        secondaryAction={{
+          label: "Keep account",
+          onClick: () => setDeleteAccountOpen(false),
+        }}
+      />
+    </main>
     );
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-[660px] space-y-4">
         <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
           My Profile
@@ -1016,15 +1140,19 @@ export function ProfileView({
             <span className="text-[#7b7b7b]">›</span>
           </Link>
           <div className="flex items-center justify-between py-3.5 text-[14px] text-[#1a1818]">
-            <span className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setNotifSheetOpen(true)}
+              className="flex cursor-pointer items-center gap-3 text-left hover:text-[#414c3c]"
+            >
               <MenuRowIcon kind="bell" />
               <span>Notifications</span>
-            </span>
+            </button>
             <button
               type="button"
               role="switch"
               aria-checked={notificationsOn}
-              onClick={() => setNotificationsOn((v) => !v)}
+              onClick={() => setNotifSheetOpen(true)}
               className={`relative inline-flex h-[22px] w-[38px] cursor-pointer items-center rounded-full transition ${
                 notificationsOn ? "bg-[#414c3c]" : "bg-[#d8d3c8]"
               }`}
@@ -1086,19 +1214,29 @@ export function ProfileView({
           <span>Log Out</span>
         </button>
 
-        <p className="pb-4 text-center text-[11px] text-[#7b7b7b]">Version 1.0.0</p>
+        <div className="flex flex-col items-center gap-2 pb-4">
+          <button
+            type="button"
+            onClick={() => setDeleteAccountOpen(true)}
+            className="cursor-pointer text-[12px] font-medium text-[#7b7b7b] hover:text-[#b91c1c] hover:underline"
+          >
+            Delete account
+          </button>
+          <p className="text-center text-[11px] text-[#7b7b7b]">Version 1.0.0</p>
+        </div>
       </div>
 
       {/* Log Out Confirmation Modal (Figma Profile / Log Out) */}
       {logoutModalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
           onClick={() => setLogoutModalOpen(false)}
         >
           <div
-            className="w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl"
+            className="w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="mx-auto flex h-[56px] w-[56px] items-center justify-center rounded-full bg-[#e2e573] text-[#414c3c]">
               <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -1127,7 +1265,7 @@ export function ProfileView({
               <button
                 type="button"
                 onClick={() => setLogoutModalOpen(false)}
-                className="w-full cursor-pointer rounded-full border border-[#ebe0c9] bg-white py-2.5 text-[14px] font-medium text-[#414c3c] hover:bg-[#f8f4ec]"
+                className="w-full cursor-pointer rounded-full border border-[#414c3c]/70 bg-white py-2.5 text-[14px] font-medium text-[#1a1818] hover:bg-[#f8f4ec] sm:border-[#ebe0c9] sm:text-[#414c3c]"
               >
                 Cancel
               </button>
@@ -1135,6 +1273,87 @@ export function ProfileView({
           </div>
         </div>
       ) : null}
+      {/* Notification choices bottom sheet */}
+      <StateBottomSheet
+        open={notifSheetOpen}
+        onClose={() => setNotifSheetOpen(false)}
+        title="Notification choices"
+        primaryAction={{
+          label: "Save choices",
+          onClick: () => {
+            setNotificationsOn(
+              notifUpdates.sms ||
+                notifUpdates.whatsapp ||
+                notifUpdates.email ||
+                notifOffers.sms ||
+                notifOffers.whatsapp ||
+                notifOffers.email
+            );
+            setNotifSheetOpen(false);
+          },
+        }}
+        secondaryAction={{
+          label: "Close",
+          onClick: () => setNotifSheetOpen(false),
+        }}
+      >
+        <div className="space-y-2.5 pt-1 text-[12px] text-[#5a6554]">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="font-medium text-[#1a1818]">Order updates:</span>
+            {(["sms", "whatsapp", "email"] as const).map((ch) => (
+              <label key={ch} className="inline-flex cursor-pointer items-center gap-1 capitalize">
+                <input
+                  type="checkbox"
+                  checked={notifUpdates[ch]}
+                  onChange={(e) =>
+                    setNotifUpdates((prev) => ({ ...prev, [ch]: e.target.checked }))
+                  }
+                  className="accent-[#414c3c]"
+                />
+                <span>{ch === "sms" ? "SMS" : ch === "whatsapp" ? "WhatsApp" : "Email"}</span>
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="font-medium text-[#1a1818]">Offers:</span>
+            {(["sms", "whatsapp", "email"] as const).map((ch) => (
+              <label key={ch} className="inline-flex cursor-pointer items-center gap-1 capitalize">
+                <input
+                  type="checkbox"
+                  checked={notifOffers[ch]}
+                  onChange={(e) =>
+                    setNotifOffers((prev) => ({ ...prev, [ch]: e.target.checked }))
+                  }
+                  className="accent-[#414c3c]"
+                />
+                <span>{ch === "sms" ? "SMS" : ch === "whatsapp" ? "WhatsApp" : "Email"}</span>
+              </label>
+            ))}
+          </div>
+          <p className="text-[11px] text-[#7b7b7b]">You can change this at any time.</p>
+        </div>
+      </StateBottomSheet>
+      {/* Delete your account? bottom sheet */}
+      <StateBottomSheet
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        title="Delete your account?"
+        descriptionLines={[
+          "We'll review your request first.",
+          "Some order and payment records may be kept where the law requires it.",
+        ]}
+        primaryAction={{
+          label: "Send request",
+          onClick: () => {
+            setDeleteAccountOpen(false);
+            setSavedMsg("Account deletion request submitted. Our team will review it shortly.");
+          },
+        }}
+        secondaryAction={{
+          label: "Keep account",
+          onClick: () => setDeleteAccountOpen(false),
+        }}
+      />
     </main>
   );
 }

@@ -3,9 +3,11 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import type { DashboardBundle } from "@/models/subscription.model";
+import type { PaymentHistoryItem } from "@/models/content.model";
 
 interface PaymentsViewProps {
   dashboard: DashboardBundle;
+  paymentHistory?: PaymentHistoryItem[];
 }
 
 function formatRupees(paise: number): string {
@@ -23,7 +25,7 @@ function downloadReceipt(title: string, amount: string, date: string) {
   URL.revokeObjectURL(url);
 }
 
-export function PaymentsView({ dashboard }: PaymentsViewProps) {
+export function PaymentsView({ dashboard, paymentHistory = [] }: PaymentsViewProps) {
   const [showAddMethod, setShowAddMethod] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [selectedTx, setSelectedTx] = useState<{
@@ -65,36 +67,46 @@ export function PaymentsView({ dashboard }: PaymentsViewProps) {
       })
     : "12 Dec 2026";
 
-  const transactions = [
-    ...(sub
-      ? [
+  const transactions =
+    paymentHistory.length > 0
+      ? paymentHistory.map((item) => ({
+          id: item.id,
+          title: item.title,
+          sub: item.subtitle,
+          amount: formatRupees(item.amountPaise),
+          badge: item.badge,
+          badgeTone: item.badgeTone,
+        }))
+      : [
+          ...(sub
+            ? [
+                {
+                  id: sub.id,
+                  title: `${sub.bandName ?? "Monthly"} Plan`,
+                  sub: `${subDate} · Paid via Checkout`,
+                  amount: subAmount,
+                  badge: "Paid",
+                  badgeTone: "paid" as const,
+                },
+              ]
+            : []),
           {
-            id: sub.id,
-            title: `${sub.bandName ?? "Monthly"} Plan`,
-            sub: `${subDate} · Paid via Checkout`,
-            amount: subAmount,
+            id: "tx-1",
+            title: "Monthly Plan renewal",
+            sub: "12 Jan 2027 · UPI",
+            amount: "₹5,344",
             badge: "Paid",
             badgeTone: "paid" as const,
           },
-        ]
-      : []),
-    {
-      id: "tx-1",
-      title: "Monthly Plan renewal",
-      sub: "12 Jan 2027 · UPI",
-      amount: "₹5,344",
-      badge: "Paid",
-      badgeTone: "paid" as const,
-    },
-    {
-      id: "tx-2",
-      title: "Missed delivery refund",
-      sub: "6 Jan 2027 · Wallet",
-      amount: "₹100",
-      badge: "Refunded",
-      badgeTone: "refunded" as const,
-    },
-  ];
+          {
+            id: "tx-2",
+            title: "Missed delivery refund",
+            sub: "6 Jan 2027 · Wallet",
+            amount: "₹100",
+            badge: "Refunded",
+            badgeTone: "refunded" as const,
+          },
+        ];
 
   function handleAddMethod(e: React.FormEvent) {
     e.preventDefault();
@@ -116,7 +128,7 @@ export function PaymentsView({ dashboard }: PaymentsViewProps) {
     <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-[660px] space-y-6">
         {/* Top Bar */}
-        <div className="flex items-center justify-between border-b border-[#ebe0c9] pb-3.5">
+        <div className="sticky top-0 z-30 -mx-4 -mt-8 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-3.5">
           <Link
             href="/profile"
             className="flex items-center gap-2.5 text-[15px] font-medium text-[#1a1818] hover:opacity-80"

@@ -9,28 +9,45 @@ import { EmptyState, ErrorState } from "@/components/StateBlocks";
 interface AddressesViewProps {
   initialData: ProfileBundle;
   mode: "list" | "add";
+  editAddressId?: string;
 }
 
-export function AddressesView({ initialData, mode }: AddressesViewProps) {
+export function AddressesView({ initialData, mode, editAddressId }: AddressesViewProps) {
   const router = useRouter();
   const [addresses, setAddresses] = useState(initialData.addresses);
+  const editAddress = editAddressId
+    ? initialData.addresses.find((a) => a.id === editAddressId) ?? null
+    : null;
   const [selectedDefaultId, setSelectedDefaultId] = useState(
     initialData.addresses.find((a) => a.isDefault)?.id ?? initialData.addresses[0]?.id ?? ""
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Add Address form state
-  const [saveAs, setSaveAs] = useState<"Home" | "Work" | "Other">("Home");
-  const [customLabel, setCustomLabel] = useState("");
-  const [line1, setLine1] = useState("");
-  const [locality, setLocality] = useState("");
-  const [city, setCity] = useState("Bangalore");
-  const [pinCode, setPinCode] = useState("");
-  const [stateName, setStateName] = useState("Karnataka");
-  const [landmark, setLandmark] = useState("");
-  const [instructions, setInstructions] = useState("Don't ring the bell");
-  const [isDefault, setIsDefault] = useState(addresses.length === 0);
+  // Add / Edit Address form state
+  const initialSaveAs: "Home" | "Work" | "Other" = editAddress
+    ? editAddress.label === "Home"
+      ? "Home"
+      : editAddress.label === "Work"
+        ? "Work"
+        : "Other"
+    : "Home";
+  const [saveAs, setSaveAs] = useState<"Home" | "Work" | "Other">(initialSaveAs);
+  const [customLabel, setCustomLabel] = useState(
+    editAddress && initialSaveAs === "Other" ? editAddress.label : ""
+  );
+  const [line1, setLine1] = useState(editAddress?.line1 ?? "");
+  const [locality, setLocality] = useState(editAddress?.locality ?? "");
+  const [city, setCity] = useState(editAddress?.city ?? "Bangalore");
+  const [pinCode, setPinCode] = useState(editAddress?.pinCode ?? "");
+  const [stateName, setStateName] = useState(editAddress?.state ?? "Karnataka");
+  const [landmark, setLandmark] = useState(editAddress?.landmark ?? "");
+  const [instructions, setInstructions] = useState(
+    editAddress?.instructions ?? "Don't ring the bell"
+  );
+  const [isDefault, setIsDefault] = useState(
+    editAddress ? editAddress.isDefault : addresses.length === 0
+  );
   const [saving, setSaving] = useState(false);
 
   async function handleDelete(id: string) {
@@ -57,8 +74,10 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
     setErrorMsg(null);
     try {
       const label = saveAs === "Other" ? customLabel.trim() || "Other" : saveAs;
-      const res = await fetch("/api/addresses", {
-        method: "POST",
+      const endpoint = editAddress ? `/api/addresses/${editAddress.id}` : "/api/addresses";
+      const method = editAddress ? "PATCH" : "POST";
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           label,
@@ -93,13 +112,13 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
       <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-8 pb-24 sm:px-6">
         <form onSubmit={handleSaveAddress} className="mx-auto max-w-[660px] space-y-5">
           {/* Top Bar */}
-          <div className="flex items-center justify-between border-b border-[#ebe0c9] pb-3.5">
+          <div className="sticky top-0 z-30 -mx-4 -mt-8 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-3.5">
             <Link
               href="/profile/addresses"
               className="flex items-center gap-2.5 text-[15px] font-medium text-[#1a1818] hover:opacity-80"
             >
               <span aria-hidden="true">←</span>
-              <span>Add New Address</span>
+              <span>{editAddress ? "Edit Address" : "Add New Address"}</span>
             </Link>
           </div>
 
@@ -134,7 +153,7 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
                     key={opt}
                     type="button"
                     onClick={() => setSaveAs(opt)}
-                    className={`flex cursor-pointer items-center justify-between rounded-[10px] border px-3 py-2.5 text-[13px] font-medium transition ${
+                    className={`flex cursor-pointer items-center justify-between rounded-[10px] border px-2.5 py-2.5 text-[13px] font-medium transition sm:px-3 ${
                       active
                         ? "border-[#414c3c] bg-[#f2f5f1] text-[#1a1818]"
                         : "border-[#ebe0c9] bg-white text-[#7b7b7b]"
@@ -192,17 +211,17 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
           </label>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
+            <label className="block min-w-0 space-y-1">
               <span className="text-[12px] font-medium text-[#1a1818]">City</span>
               <input
                 type="text"
                 required
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3.5 py-2.5 text-[13px] text-[#1a1818]"
+                className="w-full min-w-0 rounded-[10px] border border-[#ebe0c9] bg-white px-3.5 py-2.5 text-[13px] text-[#1a1818]"
               />
             </label>
-            <label className="block space-y-1">
+            <label className="block min-w-0 space-y-1">
               <span className="text-[12px] font-medium text-[#1a1818]">Pincode</span>
               <input
                 type="text"
@@ -212,7 +231,7 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
                 value={pinCode}
                 onChange={(e) => setPinCode(e.target.value)}
                 placeholder="560011"
-                className="w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3.5 py-2.5 text-[13px] text-[#1a1818]"
+                className="w-full min-w-0 rounded-[10px] border border-[#ebe0c9] bg-white px-3.5 py-2.5 text-[13px] text-[#1a1818]"
               />
             </label>
           </div>
@@ -275,14 +294,14 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
             <span>Make this my default address</span>
           </label>
 
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ebe0c9] bg-white px-4 py-3.5 sm:px-8">
+          <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[20px] border-t border-[#ebe0c9] bg-white px-4 py-3.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:z-30 sm:rounded-none sm:px-8 sm:shadow-none">
             <div className="mx-auto flex max-w-[1120px] justify-end">
               <button
                 type="submit"
                 disabled={saving}
-                className="cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:opacity-50"
+                className="w-full cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:opacity-50 sm:w-auto"
               >
-                {saving ? "Saving..." : "Save Address"}
+                {saving ? "Saving..." : editAddress ? "Update Address" : "Save Address"}
               </button>
             </div>
           </div>
@@ -321,7 +340,7 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
     <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-8 pb-24 sm:px-6">
       <div className="mx-auto max-w-[660px] space-y-5">
         {/* Top Bar */}
-        <div className="flex items-center justify-between border-b border-[#ebe0c9] pb-3.5">
+        <div className="sticky top-0 z-30 -mx-4 -mt-8 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-3.5">
           <Link
             href="/profile"
             className="flex items-center gap-2.5 text-[15px] font-medium text-[#1a1818] hover:opacity-80"
@@ -341,7 +360,7 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
             action={
               <Link
                 href="/profile/addresses/new"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31]"
+                className="hidden items-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31] sm:inline-flex"
               >
                 <span>Add New Address</span>
                 <span aria-hidden="true">+</span>
@@ -378,7 +397,7 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
                       </p>
                       <div className="flex items-center gap-4 pt-1 text-[12px]">
                         <Link
-                          href="/profile/addresses/new"
+                          href={`/profile/addresses/new?edit=${addr.id}`}
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1 font-medium text-[#414c3c] hover:underline"
                         >
@@ -417,11 +436,11 @@ export function AddressesView({ initialData, mode }: AddressesViewProps) {
           </div>
         )}
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ebe0c9] bg-white px-4 py-3.5 sm:px-8">
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[20px] border-t border-[#ebe0c9] bg-white px-4 py-3.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:z-30 sm:rounded-none sm:px-8 sm:shadow-none">
           <div className="mx-auto flex max-w-[1120px] justify-end">
             <Link
               href="/profile/addresses/new"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31]"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] sm:w-auto"
             >
               <span>Add New Address</span>
               <span aria-hidden="true">+</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { MealSummary } from "@/models/meal.model";
@@ -180,6 +180,15 @@ export function PlanBuilderView({
 
   // Delivery & Price Quote (Screen 3)
   const [contactPhone, setContactPhone] = useState("");
+  const [contactOtpSent, setContactOtpSent] = useState(false);
+  const [contactOtp, setContactOtp] = useState("");
+  const [contactOtpCountdown, setContactOtpCountdown] = useState(0);
+  const [contactVerified, setContactVerified] = useState(false);
+  const [contactOtpError, setContactOtpError] = useState<string | null>(null);
+  const [contactSendingOtp, setContactSendingOtp] = useState(false);
+  const [contactVerifyingOtp, setContactVerifyingOtp] = useState(false);
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
   const [selectedDuration, setSelectedDuration] = useState<(typeof DURATION_OPTIONS)[number]["id"]>("monthly");
   const [deliveryDaysCount, setDeliveryDaysCount] = useState(22);
   const [startDate, setStartDate] = useState(defaultStartDate);
@@ -216,6 +225,65 @@ export function PlanBuilderView({
   function handleBuildOwnPlan() {
     setSelectedGoalLabel("Build Your Own Plan");
     setStep(2);
+  }
+
+  useEffect(() => {
+    if (!contactOtpSent || contactVerified || contactOtpCountdown <= 0) return;
+    const timer = setTimeout(() => setContactOtpCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [contactOtpSent, contactVerified, contactOtpCountdown]);
+
+  async function handleContactSendOtp() {
+    const cleanPhone = contactPhone.replace(/\D/g, "");
+    if (cleanPhone.length !== 10) {
+      setContactOtpError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    setContactSendingOtp(true);
+    setContactOtpError(null);
+    try {
+      const res = await fetch("/api/auth/mobile/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: cleanPhone }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setContactOtpError(json.error?.message ?? "Could not send OTP.");
+        return;
+      }
+      setContactOtpSent(true);
+      setContactOtp("");
+      setContactOtpCountdown(30);
+    } catch {
+      setContactOtpError("Network error. Please try again.");
+    } finally {
+      setContactSendingOtp(false);
+    }
+  }
+
+  async function handleContactVerifyOtp(code: string) {
+    const cleanPhone = contactPhone.replace(/\D/g, "");
+    setContactVerifyingOtp(true);
+    setContactOtpError(null);
+    try {
+      const res = await fetch("/api/auth/mobile/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: cleanPhone, token: code }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setContactOtpError(json.error?.message ?? "Incorrect OTP. Please try 111111.");
+        return;
+      }
+      setContactVerified(true);
+      setContactOtpError(null);
+    } catch {
+      setContactOtpError("Network error. Please try again.");
+    } finally {
+      setContactVerifyingOtp(false);
+    }
   }
 
   function toggleItem(list: string[], setList: React.Dispatch<React.SetStateAction<string[]>>, value: string) {
@@ -326,7 +394,7 @@ export function PlanBuilderView({
           {goals.length === 0 ? (
             <ErrorState message="No health goals found in the database yet." />
           ) : (
-            <div className="grid grid-cols-2 gap-[16px] lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-[16px] lg:grid-cols-4">
               {[...goals]
                 .sort((a, b) => (GOAL_ORDER[a.slug] ?? 99) - (GOAL_ORDER[b.slug] ?? 99))
                 .map((g) => (
@@ -369,27 +437,27 @@ export function PlanBuilderView({
               backgroundImage:
                 "radial-gradient(ellipse at 103% 150%, #a6be9c 0%, #8da184 25%, #74856c 50%, #5a6854 75%, #414c3c 100%)",
             }}
-            className="group relative flex w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[18px] px-[20px] py-[22px] text-left text-white shadow-sm transition hover:brightness-105 sm:h-[188px] sm:flex-row sm:items-center sm:px-[39px] sm:py-[30px]"
+            className="group relative flex min-h-[260px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[18px] px-[20px] py-[22px] text-left text-white shadow-sm transition hover:brightness-105 sm:h-[188px] sm:min-h-0 sm:flex-row sm:items-center sm:px-[39px] sm:py-[30px]"
           >
-            <div className="relative z-10 flex max-w-[520px] flex-col gap-[12px]">
-              <h2 className="text-[26px] leading-[32px] font-medium text-white sm:text-[32px] sm:leading-[40px]">
+            <div className="relative z-10 flex max-w-full flex-col gap-[12px] sm:max-w-[520px]">
+              <h2 className="pr-8 text-[24px] leading-[30px] font-medium text-white sm:pr-0 sm:text-[32px] sm:leading-[40px]">
                 Build Your Own Plan
               </h2>
-              <div className="text-[14px] leading-[22px] font-medium tracking-[0.15px] sm:text-[16px] sm:leading-[24px]">
+              <div className="text-[13px] leading-[20px] font-medium tracking-[0.15px] sm:text-[16px] sm:leading-[24px]">
                 <p className="text-white">
                   Heavy lunch? Light dinner? Low-carb breakfast?
                 </p>
                 <p className="text-[#e2e573]">Your day decides your plan.</p>
               </div>
-              <div className="flex flex-wrap items-center gap-[12px] pt-[2px] text-[13px] leading-[20px] font-medium text-white sm:text-[14px]">
-                <span className="inline-flex items-center gap-[6px]">
-                  <span className="inline-flex h-[25px] w-[25px] items-center justify-center rounded-full bg-[#f8f4ec] text-[12px] text-[#414c3c]">
+              <div className="flex max-w-[58%] flex-col items-start gap-[10px] pt-[4px] text-[12px] leading-[17px] font-medium text-white sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:gap-[12px] sm:pt-[2px] sm:text-[14px] sm:leading-[20px]">
+                <span className="inline-flex items-center gap-[8px]">
+                  <span className="inline-flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full bg-[#f8f4ec] text-[12px] text-[#414c3c]">
                     ◎
                   </span>
                   Custom meal size, types &amp; calories
                 </span>
-                <span className="inline-flex items-center gap-[6px]">
-                  <span className="inline-flex h-[25px] w-[25px] items-center justify-center rounded-full bg-[#f8f4ec] text-[12px] text-[#414c3c]">
+                <span className="inline-flex items-center gap-[8px]">
+                  <span className="inline-flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full bg-[#f8f4ec] text-[12px] text-[#414c3c]">
                     👥
                   </span>
                   Solo or shared plans
@@ -397,14 +465,14 @@ export function PlanBuilderView({
               </div>
             </div>
 
-            <div className="pointer-events-none relative mt-4 h-[160px] w-full shrink-0 sm:mt-0 sm:h-full sm:w-[420px]">
+            <div className="pointer-events-none absolute -right-8 -bottom-10 h-[195px] w-[195px] shrink-0 sm:relative sm:right-auto sm:bottom-auto sm:mt-0 sm:h-full sm:w-[420px]">
               <Image
                 src="/images/byop-bowl.png"
                 alt="Build your own healthy bowl"
                 width={480}
                 height={480}
                 unoptimized
-                className="h-[220px] w-[220px] object-cover sm:absolute sm:top-[-73px] sm:right-[-20px] sm:h-[420px] sm:w-[420px]"
+                className="h-full w-full object-cover sm:absolute sm:top-[-73px] sm:right-[-20px] sm:h-[420px] sm:w-[420px]"
               />
             </div>
 
@@ -448,7 +516,7 @@ export function PlanBuilderView({
             <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Select Your Diet
             </h2>
-            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-[10px]">
               {DIET_STYLES.map((d) => {
                 const selected = dietStyle === d.id;
                 return (
@@ -456,7 +524,7 @@ export function PlanBuilderView({
                     key={d.id}
                     type="button"
                     onClick={() => setDietStyle(d.id)}
-                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-[10px] py-[10px] text-[14px] leading-[20px] font-medium text-[#414c3c] transition sm:px-[12px] sm:text-[15px] sm:leading-[22px] ${
                       selected
                         ? "border-[#a4a8a2] bg-[#f2f5f1]"
                         : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
@@ -507,7 +575,7 @@ export function PlanBuilderView({
             <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Food Preference
             </h2>
-            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-[10px]">
               {diets.map((d) => {
                 const selected = dietaryPreferenceId === d.id;
                 return (
@@ -515,7 +583,7 @@ export function PlanBuilderView({
                     key={d.id}
                     type="button"
                     onClick={() => setDietaryPreferenceId(d.id)}
-                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-[10px] py-[10px] text-[14px] leading-[20px] font-medium text-[#414c3c] transition sm:px-[12px] sm:text-[15px] sm:leading-[22px] ${
                       selected
                         ? "border-[#a4a8a2] bg-[#f2f5f1]"
                         : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
@@ -534,7 +602,7 @@ export function PlanBuilderView({
             <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Any Allergies?
             </h2>
-            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-[10px]">
               {allergens.map((a) => {
                 const selected = selectedAllergenIds.includes(a.id);
                 return (
@@ -542,7 +610,7 @@ export function PlanBuilderView({
                     key={a.id}
                     type="button"
                     onClick={() => toggleItem(selectedAllergenIds, setSelectedAllergenIds, a.id)}
-                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-[10px] py-[10px] text-[14px] leading-[20px] font-medium text-[#414c3c] transition sm:px-[12px] sm:text-[15px] sm:leading-[22px] ${
                       selected
                         ? "border-[#a4a8a2] bg-[#f2f5f1]"
                         : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
@@ -561,7 +629,7 @@ export function PlanBuilderView({
             <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Select Protein
             </h2>
-            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-[10px]">
               {PROTEIN_OPTIONS.map((p) => {
                 const selected = selectedProteins.includes(p.name);
                 return (
@@ -569,14 +637,14 @@ export function PlanBuilderView({
                     key={p.name}
                     type="button"
                     onClick={() => toggleItem(selectedProteins, setSelectedProteins, p.name)}
-                    className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[10px] py-[8px] text-[15px] leading-[22px] font-medium text-[#414c3c] transition ${
+                    className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-[12px] border px-[8px] py-[8px] text-[14px] leading-[20px] font-medium text-[#414c3c] transition sm:px-[10px] sm:text-[15px] sm:leading-[22px] ${
                       selected
                         ? "border-[#a4a8a2] bg-[#f2f5f1]"
                         : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
                     }`}
                   >
-                    <span className="flex items-center gap-[10px]">
-                      <span className="relative h-[42px] w-[42px] shrink-0 overflow-hidden rounded-[8px] bg-[#f8f4ec]">
+                    <span className="flex min-w-0 items-center gap-[8px] sm:gap-[10px]">
+                      <span className="relative h-[36px] w-[36px] shrink-0 overflow-hidden rounded-[8px] bg-[#f8f4ec] sm:h-[42px] sm:w-[42px]">
                         <img
                           src="/images/protein-sprite.png"
                           alt={p.name}
@@ -823,13 +891,132 @@ export function PlanBuilderView({
             <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Contact Details
             </h2>
-            <input
-              type="tel"
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              placeholder="+91 Enter Mobile Number"
-              className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
-            />
+
+            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] focus-within:border-[#414c3c]">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="text-[15px] text-[#7b7b7b]">+91</span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  readOnly={contactVerified}
+                  value={contactPhone}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                    setContactPhone(digits);
+                    setContactOtpError(null);
+                  }}
+                  placeholder="Enter Mobile Number"
+                  aria-label="Contact mobile number"
+                  className="w-full bg-transparent text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:outline-none"
+                />
+              </div>
+
+              {contactVerified ? (
+                <span
+                  aria-label="Phone verified"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#414c3c] text-white"
+                >
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                </span>
+              ) : contactOtpSent ? (
+                <div className="shrink-0 text-right">
+                  <button
+                    type="button"
+                    disabled={contactOtpCountdown > 0 || contactSendingOtp}
+                    onClick={() => void handleContactSendOtp()}
+                    className={`cursor-pointer text-[13px] font-medium underline underline-offset-2 ${
+                      contactOtpCountdown > 0
+                        ? "cursor-not-allowed text-[#9aa392]"
+                        : "text-[#414c3c] hover:opacity-80"
+                    }`}
+                  >
+                    Resend OTP
+                  </button>
+                  {contactOtpCountdown > 0 ? (
+                    <span className="block text-[10px] text-[#7b7b7b]">
+                      00:{contactOtpCountdown.toString().padStart(2, "0")} Sec
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={contactSendingOtp || contactPhone.replace(/\D/g, "").length !== 10}
+                  onClick={() => void handleContactSendOtp()}
+                  className={`shrink-0 cursor-pointer text-[13px] font-medium underline underline-offset-2 ${
+                    contactPhone.replace(/\D/g, "").length === 10
+                      ? "text-[#414c3c] hover:opacity-80"
+                      : "cursor-not-allowed text-[#9aa392]"
+                  }`}
+                >
+                  {contactSendingOtp ? "Sending..." : "Send OTP"}
+                </button>
+              )}
+            </div>
+
+            {contactOtpSent && !contactVerified ? (
+              <div className="space-y-1.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  disabled={contactVerifyingOtp}
+                  value={contactOtp}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    setContactOtp(digits);
+                    setContactOtpError(null);
+                    if (digits.length === 6) {
+                      void handleContactVerifyOtp(digits);
+                    }
+                  }}
+                  placeholder="Enter OTP"
+                  aria-label="Contact verification OTP"
+                  className={`w-full rounded-[12px] border bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:outline-none ${
+                    contactOtpError
+                      ? "border-red-600 focus:border-red-600"
+                      : "border-[#ebe0c9] focus:border-[#414c3c]"
+                  }`}
+                />
+                {contactOtpError ? (
+                  <p role="alert" className="text-[12px] font-medium text-red-600">
+                    {contactOtpError}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-[#7b7b7b]">DEMO OTP: 111111</p>
+                )}
+              </div>
+            ) : null}
+
+            {!contactOtpSent && contactOtpError ? (
+              <p role="alert" className="text-[12px] font-medium text-red-600">
+                {contactOtpError}
+              </p>
+            ) : null}
+
+            {contactVerified ? (
+              <div className="space-y-[10px]">
+                <input
+                  type="text"
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  placeholder="Enter Full Name"
+                  aria-label="Full Name"
+                  className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
+                />
+                <input
+                  type="email"
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  placeholder="Enter Email Address"
+                  aria-label="Email Address"
+                  className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] placeholder:text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
+                />
+              </div>
+            ) : null}
           </section>
 
           {/* Card 2: Select Duration */}
@@ -1146,11 +1333,14 @@ export function PlanBuilderView({
               </button>
             </div>
             <p className="text-[15px] font-semibold">
-              {addressLabel} Contact
+              {contactName.trim() ? contactName.trim() : `${addressLabel} Contact`}
             </p>
             <p className="text-[14px]">
-              {contactPhone.trim() ? contactPhone : "+91 Mobile number not entered"}
+              {contactPhone.trim() ? `+91 ${contactPhone.trim()}` : "+91 Mobile number not entered"}
             </p>
+            {contactEmail.trim() ? (
+              <p className="text-[13px] text-[#5a6554]">{contactEmail.trim()}</p>
+            ) : null}
           </section>
 
           {/* Plan Summary */}

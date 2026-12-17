@@ -104,7 +104,7 @@ export function WalletView({
     <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-[660px] space-y-5">
         {/* Top Bar */}
-        <div className="flex items-center justify-between border-b border-[#ebe0c9] pb-3.5">
+        <div className="sticky top-0 z-30 -mx-4 -mt-8 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-3.5">
           <Link
             href="/profile"
             className="flex items-center gap-2.5 text-[15px] font-medium text-[#1a1818] hover:opacity-80"

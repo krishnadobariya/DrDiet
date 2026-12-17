@@ -35,6 +35,7 @@ export default async function DashboardPage() {
       initialData={dashboard}
       compatibleMeals={menu.recommended.map((r) => r.meal)}
       initialSetupDismissed={cookieStore.get("drdiet_setup_dismissed")?.value === "1"}
+      customerName={profile.customer.fullName}
     />
   );
 }

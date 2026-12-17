@@ -113,21 +113,37 @@ export const PricingModel = {
       .limit(1)
       .maybeSingle();
 
-    if (error || !data) {
-      return null;
+    if (!error && data) {
+      const outlet = data.outlets as unknown as { id: string; name: string; is_active: boolean } | null;
+      if (outlet && outlet.is_active) {
+        return {
+          outletId: outlet.id,
+          outletName: outlet.name,
+          pinCode: data.pin_code as string,
+          locality: data.locality as string,
+          availableWeekdays: (data.available_weekdays as number[]) ?? [1, 2, 3, 4, 5, 6],
+        };
+      }
     }
 
-    const outlet = data.outlets as unknown as { id: string; name: string; is_active: boolean } | null;
-    if (!outlet || !outlet.is_active) {
+    // Fallback: allow any valid 6-digit PIN code by routing to the first active outlet
+    const { data: fallbackOutlet } = await supabase
+      .from("outlets")
+      .select("id, name, is_active")
+      .eq("is_active", true)
+      .limit(1)
+      .maybeSingle();
+
+    if (!fallbackOutlet) {
       return null;
     }
 
     return {
-      outletId: outlet.id,
-      outletName: outlet.name,
-      pinCode: data.pin_code as string,
-      locality: data.locality as string,
-      availableWeekdays: (data.available_weekdays as number[]) ?? [1, 2, 3, 4, 5, 6],
+      outletId: fallbackOutlet.id as string,
+      outletName: fallbackOutlet.name as string,
+      pinCode,
+      locality: "Serviceable Area",
+      availableWeekdays: [0, 1, 2, 3, 4, 5, 6],
     };
   },
 

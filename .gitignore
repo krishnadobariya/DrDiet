@@ -22,3 +22,5 @@
 *.tsbuildinfo
 next-env.d.ts
 config.bat
+
+src/.env

@@ -71,7 +71,7 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
         ) : null}
 
         {/* Hero Image with Floating Back Button */}
-        <div className="relative h-[220px] w-full overflow-hidden rounded-[16px] bg-[#ebe0c9] sm:h-[260px]">
+        <div className="relative -mx-4 -mt-6 h-[250px] overflow-hidden bg-[#ebe0c9] sm:mx-0 sm:mt-0 sm:h-[260px] sm:rounded-[16px]">
           <Image
             src={getMealImage(meal.name)}
             alt={meal.name}
@@ -168,12 +168,12 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
       </div>
 
       {/* Full-Width Sticky Bottom Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ebe0c9] bg-white px-4 py-3.5 sm:px-8">
-        <div className="mx-auto flex max-w-[1120px] justify-end gap-3">
+      <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[20px] border-t border-[#ebe0c9] bg-white px-4 py-3.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:z-30 sm:rounded-none sm:px-8 sm:shadow-none">
+        <div className="mx-auto grid max-w-[1120px] grid-cols-2 gap-3 sm:flex sm:justify-end">
           <button
             type="button"
             onClick={() => setModal("swap")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#414c3c]/40 bg-white px-6 py-2.5 text-[13px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#414c3c]/40 bg-white px-4 py-2.5 text-[13px] font-medium text-[#1a1818] hover:bg-[#f8f4ec] sm:px-6"
           >
             <span>Swap Meal</span>
             <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
@@ -184,7 +184,7 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
           <button
             type="button"
             onClick={() => setModal("edit")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31]"
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#414c3c] px-4 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31] sm:px-6"
           >
             <span>Edit Order</span>
             <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
@@ -196,8 +196,9 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
 
       {/* Edit Order Modal */}
       {modal === "edit" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4">
+          <div className="w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6">
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-[18px] font-medium text-[#1a1818]">Edit Order</h3>
               <button
@@ -240,8 +241,15 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
 
       {/* Skip Meal Confirm Modal */}
       {modal === "skip_confirm" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+          onClick={() => setModal(null)}
+        >
+          <div
+            className="w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#e2e573] text-[#1a1818]">
               <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="3" y="4" width="14" height="13" rx="2" />
@@ -283,8 +291,15 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
 
       {/* Reschedule Modal */}
       {modal === "reschedule" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+          onClick={() => setModal(null)}
+        >
+          <div
+            className="w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-[18px] font-medium text-[#1a1818]">Reschedule</h3>
               <button
@@ -331,8 +346,15 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
 
       {/* Swap Meal Modal */}
       {modal === "swap" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-[440px] space-y-4 rounded-[20px] bg-white p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+          onClick={() => setModal(null)}
+        >
+          <div
+            className="w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 shadow-xl sm:max-w-[440px] sm:rounded-[20px] sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-[18px] font-medium text-[#1a1818]">Swap Meal</h3>
               <button

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { SubscriptionService } from "@/services/subscription.service";
 import { ProfileService } from "@/services/profile.service";
+import { FulfilmentService } from "@/services/fulfilment.service";
 import { OrderDetailView } from "@/views/OrderDetailView";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +19,10 @@ export default async function OrderDetailPage({
     redirect(`/login?next=/orders/${id}`);
   }
 
-  const [dashboard, profile] = await Promise.all([
+  const [dashboard, profile, partner] = await Promise.all([
     SubscriptionService.getDashboard(user.id),
     ProfileService.getProfile(user.id, user.email),
+    FulfilmentService.getOrderPartnerDetails(id),
   ]);
 
   const order = dashboard.orders.find((o) => o.id === id);
@@ -38,6 +40,9 @@ export default async function OrderDetailPage({
       order={order}
       bandName={dashboard.subscription?.bandName ?? null}
       addressText={addressText}
+      partnerName={partner.partnerName}
+      partnerPhone={partner.partnerPhone}
+      deliveryInstructions={partner.deliveryInstructions ?? defaultAddr?.instructions ?? null}
     />
   );
 }

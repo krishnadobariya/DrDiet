@@ -2,72 +2,35 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import type { CustomerNotificationItem } from "@/models/engagement.model";
 
-interface NotificationItem {
-  id: string;
-  category: "Orders" | "Plan" | "Offers";
-  group: "Today" | "Earlier";
-  icon: "truck" | "clock" | "renew" | "swap" | "wallet";
-  title: string;
-  body: string;
-  time: string;
-  unread: boolean;
+interface NotificationsViewProps {
+  initialNotifications: CustomerNotificationItem[];
 }
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "n1",
-    category: "Orders",
-    group: "Today",
-    icon: "truck",
-    title: "Your lunch is out for delivery",
-    body: "Paneer Biryani will reach you between 12 PM – 2 PM.",
-    time: "11:42 AM",
-    unread: true,
-  },
-  {
-    id: "n2",
-    category: "Orders",
-    group: "Today",
-    icon: "clock",
-    title: "Edit window closes soon",
-    body: "You can swap or edit tomorrow's meals up to 6 hours before dispatch.",
-    time: "9:00 AM",
-    unread: true,
-  },
-  {
-    id: "n3",
-    category: "Plan",
-    group: "Earlier",
-    icon: "renew",
-    title: "Your plan renews in 3 days",
-    body: "Monthly Plan renews on 12 Feb 2027 for ₹5,344.",
-    time: "Yesterday",
-    unread: false,
-  },
-  {
-    id: "n4",
-    category: "Orders",
-    group: "Earlier",
-    icon: "swap",
-    title: "Meal swapped",
-    body: "Thursday's lunch changed to Egg Burrito Bowl.",
-    time: "8 Jan",
-    unread: false,
-  },
-  {
-    id: "n5",
-    category: "Offers",
-    group: "Earlier",
-    icon: "wallet",
-    title: "₹100 added to your wallet",
-    body: "Refund for your missed delivery on 6 Jan.",
-    time: "6 Jan",
-    unread: false,
-  },
-];
+function formatNotifTime(iso: string): { group: "Today" | "Earlier"; label: string } {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { group: "Earlier", label: iso };
 
-function NotificationIcon({ icon }: { icon: NotificationItem["icon"] }) {
+  const now = new Date();
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (isToday) {
+    return {
+      group: "Today",
+      label: date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+    };
+  }
+  return {
+    group: "Earlier",
+    label: date.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+  };
+}
+
+function NotificationIcon({ icon }: { icon: CustomerNotificationItem["icon"] }) {
   if (icon === "truck") {
     return (
       <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -112,44 +75,55 @@ function NotificationIcon({ icon }: { icon: NotificationItem["icon"] }) {
   );
 }
 
-export function NotificationsView() {
-  const [items, setItems] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+export function NotificationsView({ initialNotifications }: NotificationsViewProps) {
   const [filter, setFilter] = useState<"All" | "Orders" | "Plan" | "Offers">("All");
+  const [items, setItems] = useState<CustomerNotificationItem[]>(initialNotifications);
 
-  const filtered = filter === "All" ? items : items.filter((i) => i.category === filter);
-  const todayItems = filtered.filter((i) => i.group === "Today");
-  const earlierItems = filtered.filter((i) => i.group === "Earlier");
+  const filtered = items.filter((item) => (filter === "All" ? true : item.category === filter));
+  const todayItems = filtered.filter((item) => formatNotifTime(item.createdAt).group === "Today");
+  const earlierItems = filtered.filter((item) => formatNotifTime(item.createdAt).group === "Earlier");
 
-  function markAllRead() {
-    setItems((prev) => prev.map((i) => ({ ...i, unread: false })));
+  async function markAllRead() {
+    setItems((prev) => prev.map((item) => ({ ...item, isRead: true })));
+    await fetch("/api/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ all: true }),
+    }).catch(() => {});
   }
 
-  function markOneRead(id: string) {
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, unread: false } : i)));
+  async function markOneRead(id: string) {
+    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
+    await fetch("/api/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notificationId: id }),
+    }).catch(() => {});
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-[660px] space-y-5">
-        <div className="flex items-center justify-between border-b border-[#ebe0c9] pb-3">
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-8">
+      <div className="mx-auto max-w-[660px] space-y-6">
+        {/* Top Bar */}
+        <div className="sticky top-0 z-30 -mx-4 -mt-6 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-4">
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 text-[20px] font-medium text-[#414c3c] hover:opacity-80"
+            className="flex items-center gap-3 text-[18px] font-medium text-[#1a1818] hover:opacity-80"
           >
             <span aria-hidden="true">←</span>
             <span>Notifications</span>
           </Link>
           <button
             type="button"
-            onClick={markAllRead}
+            onClick={() => void markAllRead()}
             className="cursor-pointer text-[13px] font-medium text-[#414c3c] hover:underline"
           >
             Mark all read
           </button>
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap gap-2">
+        {/* Category Filter Pills */}
+        <div className="-mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {(["All", "Orders", "Plan", "Offers"] as const).map((tab) => {
             const active = filter === tab;
             return (
@@ -157,10 +131,10 @@ export function NotificationsView() {
                 key={tab}
                 type="button"
                 onClick={() => setFilter(tab)}
-                className={`cursor-pointer rounded-full border px-4 py-1.5 text-[13px] font-medium transition ${
+                className={`cursor-pointer rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
                   active
-                    ? "border-[#414c3c] bg-[#414c3c] text-white"
-                    : "border-[#ebe0c9] bg-white text-[#414c3c] hover:border-[#414c3c]"
+                    ? "bg-[#414c3c] text-white"
+                    : "border border-[#ebe0c9] bg-white text-[#1a1818] hover:bg-[#f2f5f1]"
                 }`}
               >
                 {tab}
@@ -168,6 +142,18 @@ export function NotificationsView() {
             );
           })}
         </div>
+
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center py-14 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e2e573] text-[#1a1818]">
+              <NotificationIcon icon="truck" />
+            </div>
+            <h2 className="mt-4 text-[16px] font-medium text-[#1a1818]">You&apos;re all caught up</h2>
+            <p className="mt-1 max-w-[340px] text-[12px] text-[#7b7b7b]">
+              Order updates, plan reminders, and offers sent from the kitchen or Admin Panel will appear here.
+            </p>
+          </div>
+        ) : null}
 
         {/* Today */}
         {todayItems.length > 0 ? (
@@ -178,15 +164,15 @@ export function NotificationsView() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => markOneRead(item.id)}
+                  onClick={() => void markOneRead(item.id)}
                   className={`flex w-full cursor-pointer items-start justify-between gap-3 p-4 text-left transition ${
-                    item.unread ? "bg-[#f2f5f1]" : "bg-white"
+                    !item.isRead ? "bg-[#f2f5f1]" : "bg-white"
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
                       className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                        item.unread
+                        !item.isRead
                           ? "bg-[#414c3c] text-[#e2e573]"
                           : "bg-[#f8f4ec] text-[#414c3c]"
                       }`}
@@ -196,10 +182,10 @@ export function NotificationsView() {
                     <div className="space-y-0.5">
                       <p className="text-[14px] font-medium text-[#1a1818]">{item.title}</p>
                       <p className="text-[13px] text-[#5a6554]">{item.body}</p>
-                      <p className="text-[11px] text-[#7b7b7b]">{item.time}</p>
+                      <p className="text-[11px] text-[#7b7b7b]">{formatNotifTime(item.createdAt).label}</p>
                     </div>
                   </div>
-                  {item.unread ? (
+                  {!item.isRead ? (
                     <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#414c3c]" />
                   ) : null}
                 </button>
@@ -217,7 +203,7 @@ export function NotificationsView() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => markOneRead(item.id)}
+                  onClick={() => void markOneRead(item.id)}
                   className="flex w-full cursor-pointer items-start justify-between gap-3 bg-white p-4 text-left transition hover:bg-[#fcfaf5]"
                 >
                   <div className="flex items-start gap-3">
@@ -227,7 +213,7 @@ export function NotificationsView() {
                     <div className="space-y-0.5">
                       <p className="text-[14px] font-medium text-[#1a1818]">{item.title}</p>
                       <p className="text-[13px] text-[#7b7b7b]">{item.body}</p>
-                      <p className="text-[11px] text-[#7b7b7b]">{item.time}</p>
+                      <p className="text-[11px] text-[#7b7b7b]">{formatNotifTime(item.createdAt).label}</p>
                     </div>
                   </div>
                 </button>

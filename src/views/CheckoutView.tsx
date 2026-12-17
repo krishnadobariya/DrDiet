@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { formatPaiseInr } from "@/lib/money";
 import { BlockedState, ErrorState } from "@/components/StateBlocks";
+import { StateBottomSheet } from "@/components/StateBottomSheet";
 
 interface CheckoutViewProps {
   addresses: Array<{ id: string; label: string; line1: string; pinCode: string }>;
@@ -86,6 +87,8 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
   const [mealsPerDay, setMealsPerDay] = useState(1);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponSheet, setCouponSheet] = useState<"applied" | "invalid" | "expired" | "min_order" | null>(null);
+  const [paymentPendingOpen, setPaymentPendingOpen] = useState(false);
   const [useWallet, setUseWallet] = useState(walletBalancePaise > 0);
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "card" | "netbanking">("upi");
   const [checkoutStage, setCheckoutStage] = useState<
@@ -245,7 +248,9 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
       } else {
         setActivatedSubId(null);
         setResultMsg(`Payment status is "${outcome}". Your subscription is NOT active yet.`);
-        if (outcome === "failed" || outcome === "timed_out") {
+        if (outcome === "pending") {
+          setPaymentPendingOpen(true);
+        } else if (outcome === "failed" || outcome === "timed_out") {
           setFailedOutcome(outcome);
           setCheckoutStage("failed");
         }
@@ -366,7 +371,66 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
             </div>
           </section>
         </div>
-      </main>
+        <StateBottomSheet
+        open={couponSheet === "expired"}
+        onClose={() => setCouponSheet(null)}
+        title="Coupon expired"
+        descriptionLines={[
+          "This code is no longer active.",
+          "Try a different code.",
+          "Your total has not changed.",
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={couponSheet === "min_order"}
+        onClose={() => setCouponSheet(null)}
+        title="Order too small"
+        descriptionLines={[
+          "This coupon needs a larger order.",
+          `Your order: ${formatInrClean(displayToPayPaise)}.`,
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={paymentPendingOpen}
+        onClose={() => setPaymentPendingOpen(false)}
+        title="Payment pending"
+        descriptionLines={[
+          `We are confirming ${formatInrClean(displayToPayPaise)} with your bank.`,
+          "Please don't pay again.",
+          "This can take up to 20 minutes.",
+        ]}
+        primaryAction={{
+          label: "Check status",
+          onClick: () => setPaymentPendingOpen(false),
+        }}
+        secondaryAction={{
+          label: "Contact support",
+          href: "/profile/help",
+        }}
+      />
+    </main>
     );
   }
 
@@ -458,7 +522,66 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
             </button>
           </div>
         </div>
-      </main>
+        <StateBottomSheet
+        open={couponSheet === "expired"}
+        onClose={() => setCouponSheet(null)}
+        title="Coupon expired"
+        descriptionLines={[
+          "This code is no longer active.",
+          "Try a different code.",
+          "Your total has not changed.",
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={couponSheet === "min_order"}
+        onClose={() => setCouponSheet(null)}
+        title="Order too small"
+        descriptionLines={[
+          "This coupon needs a larger order.",
+          `Your order: ${formatInrClean(displayToPayPaise)}.`,
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={paymentPendingOpen}
+        onClose={() => setPaymentPendingOpen(false)}
+        title="Payment pending"
+        descriptionLines={[
+          `We are confirming ${formatInrClean(displayToPayPaise)} with your bank.`,
+          "Please don't pay again.",
+          "This can take up to 20 minutes.",
+        ]}
+        primaryAction={{
+          label: "Check status",
+          onClick: () => setPaymentPendingOpen(false),
+        }}
+        secondaryAction={{
+          label: "Contact support",
+          href: "/profile/help",
+        }}
+      />
+    </main>
     );
   }
 
@@ -552,7 +675,66 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
             </Link>
           </div>
         </div>
-      </main>
+        <StateBottomSheet
+        open={couponSheet === "expired"}
+        onClose={() => setCouponSheet(null)}
+        title="Coupon expired"
+        descriptionLines={[
+          "This code is no longer active.",
+          "Try a different code.",
+          "Your total has not changed.",
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={couponSheet === "min_order"}
+        onClose={() => setCouponSheet(null)}
+        title="Order too small"
+        descriptionLines={[
+          "This coupon needs a larger order.",
+          `Your order: ${formatInrClean(displayToPayPaise)}.`,
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={paymentPendingOpen}
+        onClose={() => setPaymentPendingOpen(false)}
+        title="Payment pending"
+        descriptionLines={[
+          `We are confirming ${formatInrClean(displayToPayPaise)} with your bank.`,
+          "Please don't pay again.",
+          "This can take up to 20 minutes.",
+        ]}
+        primaryAction={{
+          label: "Check status",
+          onClick: () => setPaymentPendingOpen(false),
+        }}
+        secondaryAction={{
+          label: "Contact support",
+          href: "/profile/help",
+        }}
+      />
+    </main>
     );
   }
 
@@ -563,9 +745,6 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
           <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
             Payment
           </h1>
-          <span className="rounded-full bg-amber-900 px-3 py-1 text-[11px] font-bold text-white uppercase">
-            DEMO Payment
-          </span>
         </div>
 
         {error ? <ErrorState message={error} /> : null}
@@ -760,8 +939,14 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
             <button
               type="button"
               onClick={() => {
-                setAppliedCoupon(couponInput.trim().toUpperCase());
+                const code = couponInput.trim().toUpperCase();
+                if (!code || code.length < 3) {
+                  setCouponSheet("invalid");
+                  return;
+                }
+                setAppliedCoupon(code);
                 setPendingAttempt(null);
+                setCouponSheet("applied");
               }}
               className="cursor-pointer rounded-full bg-[#414c3c] px-[16px] py-[8px] text-[14px] font-medium text-white hover:bg-[#323b2e]"
             >
@@ -969,7 +1154,7 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
       </div>
 
       {/* Sticky To Pay + Pay Footer (Figma 1696:156764) */}
-      <div className="fixed right-0 bottom-0 left-0 z-20 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
+      <div className="fixed right-0 bottom-0 left-0 z-40 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] sm:z-20">
         <div className="bg-[#414c3c] px-4 py-2 text-[#f8f4ec]">
           <div className="mx-auto flex max-w-[660px] items-center justify-between text-[16px]">
             <span>To Pay</span>
@@ -984,13 +1169,117 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
               type="button"
               disabled={loading}
               onClick={() => void handleStartCheckout()}
-              className="min-w-[200px] cursor-pointer rounded-full bg-[#414c3c] px-[24px] py-[10px] text-[16px] font-medium text-white hover:bg-[#323b2e] disabled:opacity-60"
+              className="w-full cursor-pointer rounded-full bg-[#414c3c] px-[24px] py-[10px] text-[16px] font-medium text-white hover:bg-[#323b2e] disabled:opacity-60 sm:w-auto sm:min-w-[200px]"
             >
               {loading ? "Processing..." : `Pay ${formatInrClean(displayToPayPaise)}`}
             </button>
           </div>
         </div>
       </div>
+
+      {/* Coupon State Bottom Sheets */}
+      <StateBottomSheet
+        open={couponSheet === "applied"}
+        onClose={() => setCouponSheet(null)}
+        title="Coupon applied"
+        descriptionLines={[
+          `${appliedCoupon || "FIRSTMEAL"} takes ₹200 off this order.`,
+          `New total: ${formatInrClean(displayToPayPaise)}.`,
+          "One coupon can be used per order.",
+        ]}
+        primaryAction={{
+          label: "Continue to payment",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Remove coupon",
+          onClick: () => {
+            setAppliedCoupon("");
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={couponSheet === "invalid"}
+        onClose={() => setCouponSheet(null)}
+        title="Coupon not valid"
+        descriptionLines={[
+          "We couldn't find that code.",
+          "Check the spelling and try again.",
+          "Your total has not changed.",
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={couponSheet === "expired"}
+        onClose={() => setCouponSheet(null)}
+        title="Coupon expired"
+        descriptionLines={[
+          "This code is no longer active.",
+          "Try a different code.",
+          "Your total has not changed.",
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={couponSheet === "min_order"}
+        onClose={() => setCouponSheet(null)}
+        title="Order too small"
+        descriptionLines={[
+          "This coupon needs a larger order.",
+          `Your order: ${formatInrClean(displayToPayPaise)}.`,
+        ]}
+        primaryAction={{
+          label: "Try another code",
+          onClick: () => setCouponSheet(null),
+        }}
+        secondaryAction={{
+          label: "Continue without it",
+          onClick: () => {
+            setCouponInput("");
+            setCouponSheet(null);
+          },
+        }}
+      />
+      <StateBottomSheet
+        open={paymentPendingOpen}
+        onClose={() => setPaymentPendingOpen(false)}
+        title="Payment pending"
+        descriptionLines={[
+          `We are confirming ${formatInrClean(displayToPayPaise)} with your bank.`,
+          "Please don't pay again.",
+          "This can take up to 20 minutes.",
+        ]}
+        primaryAction={{
+          label: "Check status",
+          onClick: () => setPaymentPendingOpen(false),
+        }}
+        secondaryAction={{
+          label: "Contact support",
+          href: "/profile/help",
+        }}
+      />
     </main>
   );
 }

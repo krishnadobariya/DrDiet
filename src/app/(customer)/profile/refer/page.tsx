@@ -2,6 +2,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { ProfileService } from "@/services/profile.service";
+import { EngagementService } from "@/services/engagement.service";
 import { ReferView } from "@/views/ReferView";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +14,6 @@ export default async function ReferPage() {
   }
 
   const bundle = await ProfileService.getProfile(user.id, user.email, user.phone);
-  return <ReferView customerName={bundle.customer.fullName} />;
+  const summary = await EngagementService.getReferralSummary(user.id, bundle.customer.fullName);
+  return <ReferView summary={summary} />;
 }

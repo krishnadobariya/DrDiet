@@ -132,7 +132,7 @@ export function GoalsView({ initialData }: GoalsViewProps) {
     <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-8 pb-24 sm:px-6">
       <div className="mx-auto max-w-[660px] space-y-6">
         {/* Top Bar */}
-        <div className="flex items-center justify-between border-b border-[#ebe0c9] pb-3.5">
+        <div className="sticky top-0 z-30 -mx-4 -mt-8 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-3.5">
           <Link
             href="/profile"
             className="flex items-center gap-2.5 text-[15px] font-medium text-[#1a1818] hover:opacity-80"
@@ -145,7 +145,7 @@ export function GoalsView({ initialData }: GoalsViewProps) {
         {/* Your goal */}
         <section className="space-y-2.5">
           <h2 className="text-[13px] font-medium text-[#1a1818]">Your goal</h2>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {GOAL_OPTIONS.map((opt) => {
               const active = goalKey === opt.key;
               return (
@@ -153,13 +153,13 @@ export function GoalsView({ initialData }: GoalsViewProps) {
                   key={opt.key}
                   type="button"
                   onClick={() => setGoalKey(opt.key)}
-                  className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-4 py-3 text-left transition ${
+                  className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-[12px] border px-3 py-2.5 text-left transition sm:px-4 sm:py-3 ${
                     active
                       ? "border-[#414c3c] bg-[#f2f5f1]"
                       : "border-[#ebe0c9] bg-white hover:bg-[#fcfaf5]"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 text-[13px] font-medium text-[#1a1818]">
+                  <span className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-[#1a1818] sm:gap-2.5 sm:text-[13px]">
                     <GoalIcon goal={opt.key} />
                     <span>{opt.label}</span>
                   </span>
@@ -282,13 +282,13 @@ export function GoalsView({ initialData }: GoalsViewProps) {
           </div>
         ) : null}
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ebe0c9] bg-white px-4 py-3.5 sm:px-8">
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[20px] border-t border-[#ebe0c9] bg-white px-4 py-3.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:z-30 sm:rounded-none sm:px-8 sm:shadow-none">
           <div className="mx-auto flex max-w-[1120px] justify-end">
             <button
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:opacity-50"
+              className="w-full cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:opacity-50 sm:w-auto"
             >
               {saving ? "Saving..." : "Save Goals"}
             </button>

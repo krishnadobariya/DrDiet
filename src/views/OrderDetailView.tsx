@@ -9,6 +9,9 @@ interface OrderDetailViewProps {
   order: DashboardOrderItem;
   bandName: string | null;
   addressText: string;
+  partnerName?: string | null;
+  partnerPhone?: string | null;
+  deliveryInstructions?: string | null;
 }
 
 function formatShortDate(isoDate: string): string {
@@ -95,10 +98,26 @@ function TimelineIcon({ index, active }: { index: number; active: boolean }) {
   );
 }
 
-export function OrderDetailView({ order, bandName, addressText }: OrderDetailViewProps) {
+export function OrderDetailView({
+  order,
+  bandName,
+  addressText,
+  partnerName,
+  partnerPhone,
+  deliveryInstructions,
+}: OrderDetailViewProps) {
   const slotInfo = slotWindow(order.mealSlot);
   const shortOrderCode = `#DD${order.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
   const isDispatched = order.status === "dispatched";
+  const partnerInitials = partnerName
+    ? partnerName
+        .split(/\s+/)
+        .map((p) => p[0]?.toUpperCase() ?? "")
+        .join("")
+        .slice(0, 2)
+    : isDispatched
+      ? "RK"
+      : "DD";
 
   const steps = [
     { title: "Order confirmed", sub: "Scheduled in your meal plan", done: true, current: false },
@@ -199,19 +218,21 @@ export function OrderDetailView({ order, bandName, addressText }: OrderDetailVie
         <section className="flex items-center justify-between rounded-[16px] border border-[#ebe0c9] bg-white px-4 py-3.5">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2f5f1] text-[12px] font-medium text-[#414c3c]">
-              {isDispatched ? "RK" : "DD"}
+              {partnerInitials}
             </span>
             <div>
               <p className="text-[14px] font-medium text-[#1a1818]">
-                {isDispatched
-                  ? "Rahul is delivering your order"
-                  : "Delivery partner will be assigned"}
+                {partnerName
+                  ? `${partnerName} is delivering your order`
+                  : isDispatched
+                    ? "Rahul is delivering your order"
+                    : "Delivery partner will be assigned"}
               </p>
               <p className="text-[12px] text-[#7b7b7b]">Delivery partner</p>
             </div>
           </div>
           <a
-            href="tel:+919876543210"
+            href={`tel:${partnerPhone ?? "+919876543210"}`}
             aria-label="Call delivery partner"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#414c3c] text-white transition hover:bg-[#353f31]"
           >
@@ -272,7 +293,7 @@ export function OrderDetailView({ order, bandName, addressText }: OrderDetailVie
               <circle cx="8" cy="8" r="6" />
               <path d="m5.5 8.2 1.7 1.7 3.3-3.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <span>Don&apos;t ring the bell</span>
+            <span>{deliveryInstructions || "Don't ring the bell"}</span>
           </span>
         </section>
 

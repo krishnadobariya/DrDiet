@@ -46,6 +46,27 @@ export const ProfileController = {
     }
   },
 
+  async updateAddress(rawId: string, rawBody: unknown) {
+    try {
+      const user = await requireAuthenticatedUser();
+      const id = idSchema.safeParse(rawId);
+      if (!id.success) {
+        throw new AppError("VALIDATION_ERROR", "Invalid address ID.");
+      }
+      const parsed = createAddressSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          parsed.error.issues[0]?.message ?? "Invalid address."
+        );
+      }
+      await ProfileService.updateAddress(user.id, id.data, parsed.data);
+      return { status: 200, body: { ok: true } };
+    } catch (error) {
+      return toErrorResponse(error);
+    }
+  },
+
   async removeAddress(rawId: string) {
     try {
       const user = await requireAuthenticatedUser();

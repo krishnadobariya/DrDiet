@@ -45,6 +45,10 @@ export const ProfileService = {
     return { id };
   },
 
+  async updateAddress(userId: string, addressId: string, input: CreateAddressInput): Promise<void> {
+    await ProfileModel.updateAddress(userId, addressId, input);
+  },
+
   async removeAddress(userId: string, addressId: string): Promise<void> {
     await ProfileModel.softDeleteAddress(userId, addressId);
   },

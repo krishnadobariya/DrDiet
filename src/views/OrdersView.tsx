@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/StateBlocks";
 
 interface OrdersViewProps {
   initialData: DashboardBundle;
+  initialRatings?: Record<string, number>;
 }
 
 function formatShortDate(isoDate: string): string {
@@ -151,17 +152,19 @@ const DEMO_PAST_ORDERS: Array<{
   },
 ];
 
-export function OrdersView({ initialData }: OrdersViewProps) {
+export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps) {
   const [activeTab, setActiveTab] = useState<"regular" | "past">("regular");
-  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [ratings, setRatings] = useState<Record<string, number>>(initialRatings);
   const [rateModalTarget, setRateModalTarget] = useState<{
     id: string;
     mealName: string;
     dateText: string;
+    mealId?: string | null;
   } | null>(null);
   const [draftStars, setDraftStars] = useState(4);
   const [draftTags, setDraftTags] = useState<string[]>(["Good portion"]);
   const [draftComment, setDraftComment] = useState("");
+  const [submittingRating, setSubmittingRating] = useState(false);
   const activeOrders = initialData.orders.filter(
     (o) => !["delivered", "skipped", "cancelled"].includes(o.status)
   );
@@ -183,11 +186,41 @@ export function OrdersView({ initialData }: OrdersViewProps) {
   const hasRealDelivered = pastOrders.some((o) => o.status === "delivered");
   const fallbackOrderId = initialData.orders[0]?.id ?? "";
 
-  function openRateModal(id: string, mealName: string, dateText: string, existingStars = 4) {
+  function openRateModal(
+    id: string,
+    mealName: string,
+    dateText: string,
+    existingStars = 4,
+    mealId?: string | null
+  ) {
     setDraftStars(existingStars > 0 ? existingStars : 4);
     setDraftTags(["Good portion"]);
     setDraftComment("");
-    setRateModalTarget({ id, mealName, dateText });
+    setRateModalTarget({ id, mealName, dateText, mealId });
+  }
+
+  async function handleSubmitRating() {
+    if (!rateModalTarget) return;
+    const target = rateModalTarget;
+    if (!target.id.startsWith("demo-")) {
+      setSubmittingRating(true);
+      try {
+        await fetch(`/api/orders/${target.id}/rate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            stars: draftStars,
+            tags: draftTags,
+            comment: draftComment.trim() || undefined,
+            mealId: target.mealId ?? null,
+          }),
+        });
+      } finally {
+        setSubmittingRating(false);
+      }
+    }
+    setRatings((prev) => ({ ...prev, [target.id]: draftStars }));
+    setRateModalTarget(null);
   }
 
   function renderDemoPastOrderCard(item: (typeof DEMO_PAST_ORDERS)[number]) {
@@ -342,7 +375,8 @@ export function OrdersView({ initialData }: OrdersViewProps) {
                     order.id,
                     order.meal?.name ?? "Egg Burrito Bowl",
                     formatShortDate(order.serviceDate),
-                    currentRating
+                    currentRating,
+                    order.meal?.id ?? null
                   )
                 }
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#353f31]"
@@ -389,10 +423,36 @@ export function OrdersView({ initialData }: OrdersViewProps) {
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-[540px] space-y-6">
-        {/* Top Two-Menu Switcher: Regular | Past Orders */}
-        <div className="mx-auto grid w-full max-w-[460px] grid-cols-2 rounded-full border border-[#ebe0c9] bg-white p-1">
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-4 pb-28 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-[540px] space-y-5 sm:space-y-6">
+        {/* Mobile underlined tabs: Upcoming | Past Orders */}
+        <div className="flex items-center justify-center gap-8 border-b border-[#ebe0c9] sm:hidden">
+          <button
+            type="button"
+            onClick={() => setActiveTab("regular")}
+            className={`cursor-pointer pb-2.5 text-[14px] transition ${
+              activeTab === "regular"
+                ? "border-b-2 border-[#414c3c] font-semibold text-[#414c3c]"
+                : "font-normal text-[#7b7b7b]"
+            }`}
+          >
+            Upcoming
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("past")}
+            className={`cursor-pointer pb-2.5 text-[14px] transition ${
+              activeTab === "past"
+                ? "border-b-2 border-[#414c3c] font-semibold text-[#414c3c]"
+                : "font-normal text-[#7b7b7b]"
+            }`}
+          >
+            Past Orders
+          </button>
+        </div>
+
+        {/* Desktop Two-Menu Switcher: Regular | Past Orders (unchanged) */}
+        <div className="mx-auto hidden w-full max-w-[460px] grid-cols-2 rounded-full border border-[#ebe0c9] bg-white p-1 sm:grid">
           <button
             type="button"
             onClick={() => setActiveTab("regular")}
@@ -515,7 +575,7 @@ export function OrdersView({ initialData }: OrdersViewProps) {
                 action={
                   <Link
                     href="/plans"
-                    className="inline-block rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31]"
+                    className="inline-flex w-full items-center justify-center rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31] sm:w-auto"
                   >
                     Browse Plans →
                   </Link>
@@ -559,13 +619,14 @@ export function OrdersView({ initialData }: OrdersViewProps) {
       {/* Rate Meal Modal (Figma Dashboard / Rate Meal) */}
       {rateModalTarget ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
           onClick={() => setRateModalTarget(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[400px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl"
+            className="w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[400px] sm:rounded-[20px] sm:p-6"
           >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="relative mx-auto h-14 w-14 overflow-hidden rounded-full bg-[#f8f4ec]">
               <Image
                 src={getMealImage(rateModalTarget.mealName)}
@@ -637,13 +698,11 @@ export function OrdersView({ initialData }: OrdersViewProps) {
 
             <button
               type="button"
-              onClick={() => {
-                setRatings((prev) => ({ ...prev, [rateModalTarget.id]: draftStars }));
-                setRateModalTarget(null);
-              }}
-              className="w-full cursor-pointer rounded-full bg-[#414c3c] py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31]"
+              disabled={submittingRating}
+              onClick={() => void handleSubmitRating()}
+              className="w-full cursor-pointer rounded-full bg-[#414c3c] py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:opacity-50"
             >
-              Submit Rating
+              {submittingRating ? "Submitting..." : "Submit Rating"}
             </button>
           </div>
         </div>

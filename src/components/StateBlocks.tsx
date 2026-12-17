@@ -62,7 +62,9 @@ export function EmptyState({
       </div>
       <h2 className="mt-4 text-[16px] font-medium text-[#1a1818]">{title}</h2>
       <p className="mt-1 max-w-[340px] text-[12px] leading-[18px] text-[#7b7b7b]">{description}</p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      {action ? (
+        <div className="mt-5 w-full max-w-[320px] sm:w-auto sm:max-w-none">{action}</div>
+      ) : null}
     </div>
   );
 }

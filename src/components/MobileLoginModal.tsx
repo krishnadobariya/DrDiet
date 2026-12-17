@@ -4,6 +4,16 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
+const DEFAULT_CITIES = [
+  "Delhi",
+  "Bangalore",
+  "Noida",
+  "Gurgaon",
+  "Chandigarh",
+  "Mohali",
+  "Zirakpur",
+];
+
 interface MobileLoginModalProps {
   open: boolean;
   onClose?: () => void;
@@ -22,7 +32,7 @@ export function MobileLoginModal({
   const [otpHasError, setOtpHasError] = useState(false);
   const [countdown, setCountdown] = useState(30);
   const [cityOpen, setCityOpen] = useState(false);
-  const [cities, setCities] = useState<string[]>([]);
+  const [cities, setCities] = useState<string[]>(DEFAULT_CITIES);
   const [citySearch, setCitySearch] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
   const [loading, setLoading] = useState(false);
@@ -187,36 +197,40 @@ export function MobileLoginModal({
     }
   }
 
+  const isPhoneValid = phone.replace(/\D/g, "").length === 10;
+  const isOtpComplete = otpDigits.every((d) => d.length === 1);
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Login or Sign Up"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1a1818]/30 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1a1818]/40 p-0 backdrop-blur-[2px] sm:items-center sm:bg-[#1a1818]/30 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && onClose) onClose();
       }}
     >
-      <div className="relative w-full max-w-[560px] overflow-visible rounded-[24px] bg-white p-[24px] shadow-[0px_12px_32px_0px_rgba(0,0,0,0.2)]">
+      <div className="relative w-full max-w-none overflow-visible rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 shadow-[0px_-8px_32px_0px_rgba(0,0,0,0.18)] sm:max-w-[560px] sm:rounded-[24px] sm:p-[24px] sm:shadow-[0px_12px_32px_0px_rgba(0,0,0,0.2)]">
+        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close login modal"
-            className="absolute top-6 right-6 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-[#414c3c] shadow-xs hover:bg-white"
+            className="absolute top-6 right-6 z-10 hidden h-8 w-8 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-[#414c3c] shadow-xs hover:bg-white sm:flex"
           >
             ✕
           </button>
         ) : null}
 
         {/* Top Banner Image: Meals on Login/OTP, India Gate on City Selection */}
-        <div className="relative h-[220px] w-full overflow-hidden rounded-[12px] bg-[#f8f4ec] sm:h-[240px]">
+        <div className="relative h-[200px] w-full overflow-hidden rounded-[16px] bg-[#f8f4ec] sm:h-[240px] sm:rounded-[12px]">
           <Image
             src={step === "city" ? "/images/city-banner.png" : "/images/login-banner.png"}
             alt={step === "city" ? "Select your city" : "Dr Diet fresh bowls"}
             fill
             unoptimized
-            className={step === "city" ? "object-contain" : "object-cover object-center"}
+            className={step === "city" ? "object-cover object-center sm:object-contain" : "object-cover object-center"}
           />
           {step !== "city" ? (
             <span className="absolute bottom-3 left-3 rounded-full bg-[#414c3c]/90 px-3 py-1 text-[10px] font-semibold tracking-wide text-[#f8f4ec] uppercase">
@@ -226,13 +240,13 @@ export function MobileLoginModal({
         </div>
 
         {step === "mobile" ? (
-          <form onSubmit={handleSendOtp} className="mt-[24px] space-y-[16px]">
-            <h2 className="text-[28px] leading-[36px] font-medium text-[#414c3c]">
+          <form onSubmit={handleSendOtp} className="mt-5 space-y-4 sm:mt-[24px] sm:space-y-[16px]">
+            <h2 className="text-[22px] leading-[28px] font-medium text-[#1a1818] sm:text-[28px] sm:leading-[36px] sm:text-[#414c3c]">
               Login or Sign Up
             </h2>
 
-            <div className="flex min-h-[54px] items-center gap-2 rounded-[12px] border border-[#ebe0c9] bg-white px-[20px] focus-within:border-[#414c3c]">
-              <span className="text-[18px] text-[#7b7b7b]">+91</span>
+            <div className="flex min-h-[48px] items-center gap-2 rounded-[12px] border border-[#ebe0c9] bg-white px-4 focus-within:border-[#414c3c] sm:min-h-[54px] sm:px-[20px]">
+              <span className="text-[15px] text-[#7b7b7b] sm:text-[18px]">+91</span>
               <input
                 type="tel"
                 inputMode="numeric"
@@ -245,7 +259,7 @@ export function MobileLoginModal({
                 }}
                 placeholder="Enter Mobile Number"
                 aria-label="Mobile number"
-                className="w-full bg-transparent py-2 text-[18px] text-[#1a1818] placeholder:text-[#7b7b7b] focus:outline-none"
+                className="w-full bg-transparent py-2 text-[15px] text-[#1a1818] placeholder:text-[#7b7b7b] focus:outline-none sm:text-[18px]"
               />
             </div>
 
@@ -254,7 +268,11 @@ export function MobileLoginModal({
             <button
               type="submit"
               disabled={loading}
-              className="flex h-[48px] w-full items-center justify-center rounded-[99px] bg-[#414c3c] px-[24px] text-[16px] font-medium text-white transition hover:bg-[#323b2e] disabled:opacity-60"
+              className={`flex h-[48px] w-full items-center justify-center rounded-[99px] px-[24px] text-[15px] font-medium text-white transition disabled:opacity-60 sm:text-[16px] ${
+                isPhoneValid
+                  ? "bg-[#414c3c] hover:bg-[#323b2e]"
+                  : "bg-[#a8a8a8] hover:bg-[#969696] sm:bg-[#414c3c] sm:hover:bg-[#323b2e]"
+              }`}
             >
               {loading ? "Sending OTP..." : "Continue"}
             </button>
@@ -262,9 +280,9 @@ export function MobileLoginModal({
         ) : null}
 
         {step === "otp" ? (
-          <form onSubmit={handleVerifyOtp} className="mt-[24px] space-y-[16px]">
+          <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4 sm:mt-[24px] sm:space-y-[16px]">
             <div>
-              <div className="flex items-center gap-[12px]">
+              <div className="flex items-center gap-[10px] sm:gap-[12px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -273,15 +291,15 @@ export function MobileLoginModal({
                     setOtpHasError(false);
                   }}
                   aria-label="Back to mobile number"
-                  className="text-[24px] leading-none text-[#414c3c] hover:opacity-70"
+                  className="text-[20px] leading-none text-[#414c3c] hover:opacity-70 sm:text-[24px]"
                 >
                   ←
                 </button>
-                <h2 className="text-[28px] leading-[36px] font-medium text-[#414c3c]">
+                <h2 className="text-[22px] leading-[28px] font-medium text-[#1a1818] sm:text-[28px] sm:leading-[36px] sm:text-[#414c3c]">
                   Verify OTP
                 </h2>
               </div>
-              <p className="mt-2 text-[16px] leading-[24px] text-[#7b7b7b]">
+              <p className="mt-1.5 text-[13px] leading-[20px] text-[#7b7b7b] sm:mt-2 sm:text-[16px] sm:leading-[24px]">
                 OTP sent to +91 {phone}
               </p>
             </div>
@@ -302,7 +320,7 @@ export function MobileLoginModal({
                   onKeyDown={(e) => handleKeyDown(idx, e)}
                   onPaste={idx === 0 ? handlePaste : undefined}
                   aria-label={`OTP digit ${idx + 1}`}
-                  className={`h-[54px] w-full rounded-[12px] border bg-white text-center text-[18px] font-medium focus:outline-none ${
+                  className={`h-[48px] w-full rounded-[12px] border bg-white text-center text-[16px] font-medium focus:outline-none sm:h-[54px] sm:text-[18px] ${
                     otpHasError
                       ? "border-red-500 text-red-600 focus:border-red-600"
                       : "border-[#ebe0c9] text-[#1a1818] focus:border-[#414c3c]"
@@ -312,15 +330,16 @@ export function MobileLoginModal({
             </div>
 
             {error ? (
-              <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-red-600">
-                <span aria-hidden="true" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-red-600 text-[10px] font-bold">
+              <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-red-600 sm:text-sm">
+                <span aria-hidden="true" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-red-600 text-[10px] font-bold">
                   !
                 </span>
                 {error}
               </p>
             ) : null}
 
-            <div className="flex items-center justify-between text-xs text-[#7b7b7b]">
+            {/* Desktop helper row (unchanged) */}
+            <div className="hidden items-center justify-between text-xs text-[#7b7b7b] sm:flex">
               <span>Use DEMO OTP: 111111</span>
               {countdown > 0 ? (
                 <span>Resend OTP in 00:{countdown.toString().padStart(2, "0")}</span>
@@ -338,16 +357,36 @@ export function MobileLoginModal({
             <button
               type="submit"
               disabled={loading}
-              className="flex h-[48px] w-full items-center justify-center rounded-[99px] bg-[#414c3c] px-[24px] text-[16px] font-medium text-white transition hover:bg-[#323b2e] disabled:opacity-60"
+              className={`flex h-[48px] w-full items-center justify-center rounded-[99px] px-[24px] text-[15px] font-medium text-white transition disabled:opacity-60 sm:text-[16px] ${
+                isOtpComplete && !otpHasError
+                  ? "bg-[#414c3c] hover:bg-[#323b2e]"
+                  : "bg-[#a8a8a8] hover:bg-[#969696] sm:bg-[#414c3c] sm:hover:bg-[#323b2e]"
+              }`}
             >
-              {loading ? "Verifying..." : "Verify & Continue"}
+              <span className="sm:hidden">{loading ? "Verifying..." : "Verify & Proceed"}</span>
+              <span className="hidden sm:inline">{loading ? "Verifying..." : "Verify & Continue"}</span>
             </button>
+
+            {/* Mobile centered resend row below button */}
+            <div className="flex justify-center pt-1 text-[13px] text-[#414c3c] sm:hidden">
+              {countdown > 0 ? (
+                <span>Resend OTP in 0:{countdown.toString().padStart(2, "0")}</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleSendOtp()}
+                  className="font-medium text-[#414c3c] underline underline-offset-4"
+                >
+                  Resend OTP
+                </button>
+              )}
+            </div>
           </form>
         ) : null}
 
         {step === "city" ? (
-          <div className="mt-[24px] space-y-[16px]">
-            <h2 className="text-[28px] leading-[36px] font-medium text-[#414c3c]">
+          <div className="mt-5 space-y-4 sm:mt-[24px] sm:space-y-[16px]">
+            <h2 className="text-[22px] leading-[28px] font-medium text-[#1a1818] sm:text-[28px] sm:leading-[36px] sm:text-[#414c3c]">
               What city are you in?
             </h2>
 
@@ -356,25 +395,37 @@ export function MobileLoginModal({
                 type="button"
                 disabled={loading}
                 onClick={() => setCityOpen((prev) => !prev)}
-                className="flex min-h-[48px] w-full items-center justify-between rounded-[99px] border border-[#414c3c] bg-white px-[20px] py-[10px] text-left text-[16px] font-medium text-[#7b7b7b]"
+                className="flex min-h-[48px] w-full items-center justify-between rounded-[99px] border border-[#414c3c] bg-white px-[20px] py-[10px] text-left text-[15px] font-medium text-[#7b7b7b] sm:text-[16px]"
               >
                 <span className={selectedCity ? "text-[#1a1818]" : "text-[#7b7b7b]"}>
                   {selectedCity || "Select City"}
                 </span>
-                <span className="text-xs text-[#414c3c]">{cityOpen ? "⌃" : "⌄"}</span>
+                <svg
+                  className={`h-4 w-4 text-[#414c3c] transition-transform ${cityOpen ? "rotate-180" : ""}`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
               </button>
 
               {cityOpen ? (
-                <div className="mt-2 max-h-[260px] overflow-y-auto rounded-[16px] border border-[#ebe0c9] bg-white py-2 shadow-lg">
-                  <div className="px-3 pb-2">
-                    <input
-                      type="text"
-                      value={citySearch}
-                      onChange={(e) => setCitySearch(e.target.value)}
-                      placeholder="Search city..."
-                      className="w-full rounded-lg border border-[#ebe0c9] px-3 py-1.5 text-sm text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
-                    />
-                  </div>
+                <div className="mt-2 max-h-[260px] overflow-y-auto rounded-[16px] bg-white py-1 sm:border sm:border-[#ebe0c9] sm:py-2 sm:shadow-lg">
+                  {cities.length > 7 ? (
+                    <div className="px-3 pb-2">
+                      <input
+                        type="text"
+                        value={citySearch}
+                        onChange={(e) => setCitySearch(e.target.value)}
+                        placeholder="Search city..."
+                        className="w-full rounded-lg border border-[#ebe0c9] px-3 py-1.5 text-sm text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                      />
+                    </div>
+                  ) : null}
                   {cities
                     .filter((c) => !citySearch || c.toLowerCase().includes(citySearch.toLowerCase()))
                     .map((city) => (
@@ -382,7 +433,7 @@ export function MobileLoginModal({
                         key={city}
                         type="button"
                         onClick={() => void handleSelectCity(city)}
-                        className="block w-full px-[20px] py-2.5 text-left text-[15px] text-[#414c3c] transition hover:bg-[#f8f4ec]"
+                        className="block w-full px-3 py-2.5 text-left text-[15px] text-[#1a1818] transition hover:bg-[#f8f4ec] sm:px-[20px] sm:text-[#414c3c]"
                       >
                         {city}
                       </button>

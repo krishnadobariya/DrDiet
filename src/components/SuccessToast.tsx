@@ -22,7 +22,7 @@ export function SuccessToast({
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-[84px] right-4 z-50 flex max-w-[380px] items-center justify-between gap-4 rounded-[12px] bg-[#414c3c] px-4 py-3 text-[13px] text-white shadow-lg sm:right-8"
+      className="fixed right-4 bottom-[78px] left-4 z-50 flex items-center justify-between gap-4 rounded-[12px] bg-[#414c3c] px-4 py-3 text-[13px] text-white shadow-lg sm:top-[84px] sm:right-8 sm:bottom-auto sm:left-auto sm:max-w-[380px]"
     >
       <div className="flex items-center gap-2.5">
         <svg

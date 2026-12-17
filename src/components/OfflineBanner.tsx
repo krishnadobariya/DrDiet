@@ -23,7 +23,7 @@ export function OfflineBanner() {
   return (
     <div
       role="alert"
-      className="fixed inset-x-0 top-[72px] bottom-0 z-40 flex flex-col items-center justify-center bg-[#f8f4ec] px-4 text-center"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f8f4ec] px-5 text-center sm:top-[72px] sm:z-40 sm:px-4"
     >
       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e2e573] text-[#1a1818]">
         <svg
@@ -51,7 +51,7 @@ export function OfflineBanner() {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31]"
+        className="mt-5 inline-flex w-full max-w-[320px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31] sm:w-auto sm:max-w-none"
       >
         <span>Try Again</span>
         <svg

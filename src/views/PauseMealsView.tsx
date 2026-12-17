@@ -142,7 +142,7 @@ export function PauseMealsView({ dashboard }: PauseMealsViewProps) {
     <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-8 pb-24 sm:px-6">
       <div className="mx-auto max-w-[660px] space-y-5">
         {/* Top Bar */}
-        <div className="flex items-center justify-between rounded-[12px] bg-white px-4 py-3 shadow-xs">
+        <div className="sticky top-0 z-30 -mx-4 -mt-8 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 shadow-xs sm:static sm:mx-0 sm:mt-0 sm:rounded-[12px] sm:border-0 sm:py-3">
           <Link
             href="/profile"
             className="flex items-center gap-2 text-[15px] font-medium text-[#1a1818] hover:opacity-80"
@@ -177,7 +177,7 @@ export function PauseMealsView({ dashboard }: PauseMealsViewProps) {
         {mode === "skip" ? (
           <div className="space-y-4">
             <p className="text-[13px] font-medium text-[#1a1818]">Select days to skip</p>
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
               {dayOptions.map((d) => {
                 const selected = selectedDates.includes(d.iso);
                 return (
@@ -255,22 +255,22 @@ export function PauseMealsView({ dashboard }: PauseMealsViewProps) {
           <div className="space-y-4 rounded-[14px] border border-[#ebe0c9] bg-white p-4">
             <p className="text-[14px] font-medium text-[#1a1818]">Pause your subscription</p>
             <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1 text-[11px] text-[#7b7b7b]">
+              <label className="min-w-0 space-y-1 text-[11px] text-[#7b7b7b]">
                 <span>From</span>
                 <input
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-[13px] text-[#1a1818]"
+                  className="w-full min-w-0 rounded-[10px] border border-[#ebe0c9] bg-white px-2.5 py-2 text-[13px] text-[#1a1818] sm:px-3"
                 />
               </label>
-              <label className="space-y-1 text-[11px] text-[#7b7b7b]">
+              <label className="min-w-0 space-y-1 text-[11px] text-[#7b7b7b]">
                 <span>Until</span>
                 <input
                   type="date"
                   value={untilDate}
                   onChange={(e) => setUntilDate(e.target.value)}
-                  className="w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-[13px] text-[#1a1818]"
+                  className="w-full min-w-0 rounded-[10px] border border-[#ebe0c9] bg-white px-2.5 py-2 text-[13px] text-[#1a1818] sm:px-3"
                 />
               </label>
             </div>
@@ -288,14 +288,14 @@ export function PauseMealsView({ dashboard }: PauseMealsViewProps) {
           </div>
         ) : null}
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ebe0c9] bg-white px-4 py-3.5 sm:px-8">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#ebe0c9] bg-white px-4 py-3.5 sm:z-30 sm:px-8">
           <div className="mx-auto flex max-w-[1120px] justify-end">
             {mode === "skip" ? (
               <button
                 type="button"
                 disabled={busy || selectedDates.length === 0}
                 onClick={handleSkipMeals}
-                className="cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {busy ? "Skipping..." : `Skip ${selectedDates.length} ${selectedDates.length === 1 ? "Meal" : "Meals"}`}
               </button>
@@ -304,7 +304,7 @@ export function PauseMealsView({ dashboard }: PauseMealsViewProps) {
                 type="button"
                 disabled={busy}
                 onClick={handlePausePlan}
-                className="cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:opacity-50"
+                className="w-full cursor-pointer rounded-full bg-[#414c3c] px-7 py-2.5 text-[14px] font-medium text-white transition hover:bg-[#353f31] disabled:opacity-50 sm:w-auto"
               >
                 {busy ? "Pausing..." : "Pause Plan"}
               </button>

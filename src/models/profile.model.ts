@@ -245,6 +245,45 @@ export const ProfileModel = {
     return data.id as string;
   },
 
+  async updateAddress(
+    userId: string,
+    addressId: string,
+    input: CreateAddressInput
+  ): Promise<void> {
+    const supabase = await createSupabaseServerClient();
+
+    if (input.isDefault) {
+      await supabase
+        .from("addresses")
+        .update({ is_default: false })
+        .eq("customer_id", userId)
+        .is("deleted_at", null);
+    }
+
+    const { error } = await supabase
+      .from("addresses")
+      .update({
+        label: input.label,
+        recipient_name: input.recipientName,
+        phone: input.phone,
+        line1: input.line1,
+        line2: input.line2 ?? null,
+        locality: input.locality,
+        city: input.city,
+        state: input.state,
+        pin_code: input.pinCode,
+        landmark: input.landmark ?? null,
+        instructions: input.instructions ?? null,
+        is_default: input.isDefault,
+      })
+      .eq("id", addressId)
+      .eq("customer_id", userId);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+  },
+
   async softDeleteAddress(userId: string, addressId: string): Promise<void> {
     const supabase = await createSupabaseServerClient();
     await supabase

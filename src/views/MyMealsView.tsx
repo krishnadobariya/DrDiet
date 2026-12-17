@@ -133,9 +133,9 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-5 pb-28 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-[1056px] space-y-5">
-        <h1 className="text-[26px] leading-[34px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
+        <h1 className="hidden text-[26px] leading-[34px] font-medium text-[#414c3c] sm:block sm:text-[28px] sm:leading-[36px]">
           Upcoming Meals
         </h1>
 
@@ -152,11 +152,11 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
         {/* Date Pill Strip matching Figma My Meals */}
         {uniqueDates.length > 0 ? (
           <div className="border-b border-[#ebe0c9] pb-4">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="-mx-4 flex flex-nowrap items-center gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0">
               <button
                 type="button"
                 onClick={() => setSelectedDate("ALL")}
-                className={`flex h-[68px] w-[52px] cursor-pointer flex-col items-center justify-center rounded-full border text-[13px] font-medium transition ${
+                className={`flex h-[68px] w-[52px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-full border text-[13px] font-medium transition ${
                   selectedDate === "ALL"
                     ? "border-[#414c3c] bg-[#414c3c] text-white"
                     : "border-[#ebe0c9] bg-white text-[#414c3c] hover:border-[#414c3c]"
@@ -172,7 +172,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
                     key={d}
                     type="button"
                     onClick={() => setSelectedDate(d)}
-                    className={`flex h-[68px] w-[52px] cursor-pointer flex-col items-center justify-center rounded-full border leading-tight transition ${
+                    className={`flex h-[68px] w-[52px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-full border leading-tight transition ${
                       active
                         ? "border-[#414c3c] bg-[#414c3c] text-white"
                         : "border-[#ebe0c9] bg-white text-[#414c3c] hover:border-[#414c3c]"
@@ -188,6 +188,10 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
           </div>
         ) : null}
 
+        <h2 className="text-[22px] leading-[28px] font-medium text-[#414c3c] sm:hidden">
+          Upcoming Meals
+        </h2>
+
         {visibleOrders.length === 0 ? (
           <EmptyState
             icon="meals"
@@ -196,7 +200,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
             action={
               <Link
                 href="/meals"
-                className="inline-block rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31]"
+                className="inline-flex w-full items-center justify-center rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31] sm:w-auto"
               >
                 Plan My Meals →
               </Link>
@@ -291,18 +295,19 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
       {/* Edit Order Modal */}
       {modalState?.type === "edit" && modalOrder ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
           onClick={() => setModalState(null)}
         >
           <div
-            className="relative w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl"
+            className="relative w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <button
               type="button"
               aria-label="Close"
               onClick={() => setModalState(null)}
-              className="absolute top-4 right-4 cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c]"
+              className="absolute top-4 right-4 hidden cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c] sm:block"
             >
               ✕
             </button>

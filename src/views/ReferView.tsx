@@ -2,14 +2,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import type { ReferralSummary } from "@/models/engagement.model";
 
 interface ReferViewProps {
-  customerName: string;
+  summary: ReferralSummary;
 }
 
-export function ReferView({ customerName }: ReferViewProps) {
-  const firstWord = customerName.trim().split(/\s+/)[0]?.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() || "DRDIET";
-  const referralCode = `${firstWord.slice(0, 8)}500`;
+export function ReferView({ summary }: ReferViewProps) {
+  const { referralCode, joinedCount, pendingCount, earnedPaise } = summary;
   const [copied, setCopied] = useState(false);
   const [sharedMsg, setSharedMsg] = useState<string | null>(null);
 
@@ -48,7 +48,7 @@ export function ReferView({ customerName }: ReferViewProps) {
     <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-[660px] space-y-5">
         {/* Top Bar */}
-        <div className="flex items-center justify-between border-b border-[#ebe0c9] pb-3.5">
+        <div className="sticky top-0 z-30 -mx-4 -mt-8 flex items-center justify-between border-b border-[#ebe0c9] bg-white px-4 py-3.5 sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-3.5">
           <Link
             href="/profile"
             className="flex items-center gap-2.5 text-[15px] font-medium text-[#1a1818] hover:opacity-80"
@@ -112,18 +112,20 @@ export function ReferView({ customerName }: ReferViewProps) {
           <p className="text-center text-[12px] font-medium text-[#414c3c]">{sharedMsg}</p>
         ) : null}
 
-        {/* Stats */}
+        {/* Live Stats from DB */}
         <section className="grid grid-cols-3 divide-x divide-[#ebe0c9] rounded-[14px] border border-[#ebe0c9] bg-white py-3.5 text-center">
           <div>
-            <p className="text-[18px] font-semibold text-[#1a1818]">2</p>
+            <p className="text-[18px] font-semibold text-[#1a1818]">{joinedCount}</p>
             <p className="text-[11px] text-[#7b7b7b]">Friends joined</p>
           </div>
           <div>
-            <p className="text-[18px] font-semibold text-[#1a1818]">1</p>
+            <p className="text-[18px] font-semibold text-[#1a1818]">{pendingCount}</p>
             <p className="text-[11px] text-[#7b7b7b]">Pending</p>
           </div>
           <div>
-            <p className="text-[18px] font-semibold text-[#1a1818]">₹1,000</p>
+            <p className="text-[18px] font-semibold text-[#1a1818]">
+              ₹{Math.round(earnedPaise / 100).toLocaleString("en-IN")}
+            </p>
             <p className="text-[11px] text-[#7b7b7b]">Earned</p>
           </div>
         </section>

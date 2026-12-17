@@ -10,7 +10,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <main className="flex min-h-[calc(100vh-72px)] flex-col items-center justify-center bg-[#f8f4ec] px-4 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[#f8f4ec] px-5 text-center sm:min-h-[calc(100vh-72px)] sm:px-4">
       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#fde8e8] text-[#991b1b]">
         <svg
           className="h-6 w-6"
@@ -33,7 +33,7 @@ export default function GlobalError({
       <button
         type="button"
         onClick={() => reset()}
-        className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31]"
+        className="mt-5 inline-flex w-full max-w-[320px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31] sm:w-auto sm:max-w-none"
       >
         <span>Try Again</span>
         <svg
@@ -50,7 +50,7 @@ export default function GlobalError({
       </button>
       <Link
         href="/profile/help"
-        className="mt-3 text-[12px] font-medium text-[#414c3c] hover:underline"
+        className="mt-3 text-[12px] font-medium text-[#414c3c] underline underline-offset-4 sm:no-underline sm:hover:underline"
       >
         Contact Support
       </Link>

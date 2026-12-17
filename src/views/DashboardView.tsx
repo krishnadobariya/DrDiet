@@ -12,6 +12,7 @@ interface DashboardViewProps {
   initialData: DashboardBundle;
   compatibleMeals: MealSummary[];
   initialSetupDismissed?: boolean;
+  customerName?: string;
 }
 
 function formatDayBadge(isoDate: string): string {
@@ -71,7 +72,10 @@ export function DashboardView({
   initialData,
   compatibleMeals,
   initialSetupDismissed = false,
+  customerName,
 }: DashboardViewProps) {
+  const firstName = customerName?.trim().split(/\s+/)[0] || "";
+  const greetingText = firstName ? `Hello ${firstName}!` : "Hello!";
   const [data, setData] = useState<DashboardBundle>(initialData);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
@@ -137,6 +141,8 @@ export function DashboardView({
     orderId: string;
   } | null>(null);
   const [rescheduleWindow, setRescheduleWindow] = useState("12:00 PM – 2:00 PM");
+  const [rescheduleDropdownOpen, setRescheduleDropdownOpen] = useState(false);
+  const [reschedulePicked, setReschedulePicked] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [autoRenewConsent, setAutoRenewConsent] = useState(
     Boolean(initialData.subscription?.autoRenew)
@@ -274,10 +280,10 @@ export function DashboardView({
     );
 
     return (
-      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
+      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
         <div className="mx-auto max-w-[660px] space-y-5">
           <h1 className="text-[26px] leading-[34px] font-medium text-[#1a1818] sm:text-[28px]">
-            Hello!
+            {greetingText}
           </h1>
 
           {/* Plan Ended Card */}
@@ -308,7 +314,7 @@ export function DashboardView({
           {/* Your Last Plan Stats */}
           <section className="space-y-3 rounded-[16px] border border-[#ebe0c9] bg-white p-4">
             <h3 className="text-[13px] font-medium text-[#1a1818]">Your last plan</h3>
-            <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="grid grid-cols-2 gap-2.5 text-center sm:grid-cols-3">
               <div className="rounded-[10px] bg-[#f2f5f1] py-3">
                 <p className="text-[16px] font-medium text-[#1a1818]">{daysCount}</p>
                 <p className="text-[11px] text-[#7b7b7b]">Days</p>
@@ -317,7 +323,7 @@ export function DashboardView({
                 <p className="text-[16px] font-medium text-[#1a1818]">{sub.mealsPurchased}</p>
                 <p className="text-[11px] text-[#7b7b7b]">Meals</p>
               </div>
-              <div className="rounded-[10px] bg-[#f2f5f1] py-3">
+              <div className="hidden rounded-[10px] bg-[#f2f5f1] py-3 sm:block">
                 <p className="text-[16px] font-medium text-[#1a1818]">-3.2 kg</p>
                 <p className="text-[11px] text-[#7b7b7b]">Progress</p>
               </div>
@@ -351,10 +357,10 @@ export function DashboardView({
       : null;
 
     return (
-      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
+      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
         <div className="mx-auto max-w-[660px] space-y-5">
           <h1 className="text-[26px] leading-[34px] font-medium text-[#1a1818] sm:text-[28px]">
-            Hello!
+            {greetingText}
           </h1>
 
           {error ? <ErrorState message={error} /> : null}
@@ -412,11 +418,29 @@ export function DashboardView({
     );
   }
 
+  const isFirstTimeMobile = sub.mealsPurchased === sub.mealsRemaining && !setupDismissed;
+  const firstOrderDateLabel = heroOrder
+    ? new Date(`${heroOrder.serviceDate}T00:00:00`).toLocaleDateString("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      })
+    : "Tue 15 Dec";
+
   return (
-    <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
+    <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-[1056px] space-y-6">
         <h1 className="text-[26px] leading-[34px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
-          Hello!
+          {isFirstTimeMobile ? (
+            <>
+              <span className="sm:hidden">
+                {firstName ? `Welcome, ${firstName}! 👋` : "Welcome! 👋"}
+              </span>
+              <span className="hidden sm:inline">{greetingText}</span>
+            </>
+          ) : (
+            greetingText
+          )}
         </h1>
 
         {error ? <ErrorState message={error} /> : null}
@@ -429,52 +453,71 @@ export function DashboardView({
           />
         ) : null}
 
+        {/* Mobile First-Time "Your first delivery" Card (Figma Dashboard / First Time) */}
+        {isFirstTimeMobile ? (
+          <section className="space-y-2 rounded-[16px] bg-[#414c3c] p-5 text-white sm:hidden">
+            <p className="text-[11px] font-medium text-[#e2e573]">Your first delivery</p>
+            <p className="text-[18px] leading-[24px] font-medium text-white">
+              {firstOrderDateLabel} · {heroSlot.title}, {heroSlot.window}
+            </p>
+            <p className="text-[12px] leading-[18px] text-[#f8f4ec]/85">
+              Our kitchen is preparing your meals. You can edit them up to 6 hours before dispatch.
+            </p>
+          </section>
+        ) : null}
+
         {/* Today's Meal Hero Banner + Lime Status Strip (Figma 1696:157648) */}
-        <section className="flex flex-col">
+        <section className={`${isFirstTimeMobile ? "hidden sm:flex" : "flex"} flex-col`}>
           <div
             style={{
               backgroundImage:
                 "radial-gradient(ellipse at 103% 150%, #a6be9c 0%, #8da184 25%, #74856c 50%, #5a6854 75%, #414c3c 100%)",
             }}
-            className="relative z-10 flex flex-col justify-between gap-4 overflow-hidden rounded-[18px] px-5 py-5 text-white sm:min-h-[144px] sm:flex-row sm:items-center sm:px-6"
+            className="relative z-10 flex min-h-[158px] flex-col justify-between gap-4 overflow-hidden rounded-[18px] px-4 py-4 text-white sm:min-h-[144px] sm:flex-row sm:items-center sm:px-6 sm:py-5"
           >
-            <div className="z-10 space-y-3">
+            <div className="z-10 max-w-[60%] space-y-3 sm:max-w-none">
               <div className="space-y-1">
-                <p className="text-[14px] font-normal text-[#e2e573]">
+                <p className="text-[12px] font-normal text-[#e2e573] sm:text-[14px]">
                   Today&apos;s {heroSlot.title} | {heroSlot.window}
                 </p>
-                <h2 className="text-[24px] leading-[32px] font-medium text-white sm:text-[28px] sm:leading-[36px]">
+                <h2 className="text-[22px] leading-[28px] font-medium text-white sm:text-[28px] sm:leading-[36px]">
                   {heroOrder?.meal?.name ?? "Stuffed Paneer Capsicum"}
                 </h2>
               </div>
 
               <button
                 type="button"
-                onClick={() => setManageOpen((v) => !v)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-[14px] font-medium text-[#414c3c] transition hover:bg-[#f8f4ec]"
+                onClick={() => {
+                  if (typeof window !== "undefined" && window.innerWidth < 768 && heroOrder) {
+                    setModalState({ type: "edit", orderId: heroOrder.id });
+                    return;
+                  }
+                  setManageOpen((v) => !v);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#414c3c] transition hover:bg-[#f8f4ec] sm:text-[14px]"
               >
                 <span>Manage Order</span>
                 <span aria-hidden="true">›</span>
               </button>
             </div>
 
-            {/* Mobile bag + bowl */}
-            <div className="pointer-events-none relative h-[110px] w-full sm:hidden">
+            {/* Mobile bag + bowl (side-by-side on right matching Figma) */}
+            <div className="pointer-events-none sm:hidden">
               <Image
                 src="/images/dashboard-bag.png"
                 alt="Dr Diet delivery bag"
-                width={140}
-                height={150}
+                width={150}
+                height={162}
                 unoptimized
-                className="absolute right-0 -bottom-6 h-[135px] w-[126px] object-contain"
+                className="absolute right-[-6px] bottom-[-18px] h-[142px] w-[132px] object-contain"
               />
               <Image
                 src="/images/dashboard-today-bowl.png"
                 alt="Today's meal bowl"
-                width={100}
-                height={100}
+                width={110}
+                height={110}
                 unoptimized
-                className="absolute right-[72px] -bottom-6 h-[92px] w-[92px] object-contain"
+                className="absolute right-[48px] bottom-[-22px] h-[96px] w-[96px] object-contain"
               />
             </div>
 
@@ -693,10 +736,11 @@ export function DashboardView({
             </h2>
             <Link
               href="/my-meals"
-              className="inline-flex items-center gap-1.5 text-[15px] font-medium text-[#414c3c] transition hover:underline"
+              className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#414c3c] underline underline-offset-4 transition sm:text-[15px] sm:no-underline sm:hover:underline"
             >
-              <span>View More</span>
-              <span aria-hidden="true">→</span>
+              <span className="sm:hidden">View All</span>
+              <span className="hidden sm:inline">View More</span>
+              <span aria-hidden="true" className="hidden sm:inline">→</span>
             </Link>
           </div>
 
@@ -708,14 +752,14 @@ export function DashboardView({
               action={
                 <Link
                   href="/meals"
-                  className="inline-block rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31]"
+                  className="inline-flex w-full items-center justify-center rounded-full bg-[#414c3c] px-6 py-2.5 text-[13px] font-medium text-white hover:bg-[#353f31] sm:w-auto"
                 >
                   Plan My Meals →
                 </Link>
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2 lg:grid-cols-3">
+            <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-[16px] sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
               {data.orders.slice(0, 3).map((order) => {
                 const mealInfo = order.meal ? mealLookup.get(order.meal.id) : undefined;
                 const canModify = ["scheduled", "confirmed"].includes(order.status);
@@ -724,7 +768,7 @@ export function DashboardView({
                 return (
                   <article
                     key={order.id}
-                    className="flex flex-col gap-[12px] rounded-[12px] border border-[#ebe0c9] bg-white p-[12px]"
+                    className="flex w-[78%] shrink-0 snap-start flex-col gap-[12px] rounded-[12px] border border-[#ebe0c9] bg-white p-[12px] sm:w-auto sm:shrink"
                   >
                     <Link
                       href={mealDetailHref}
@@ -804,27 +848,39 @@ export function DashboardView({
       {/* Modal 1: Edit Order (Figma 1696:157755) */}
       {modalState?.type === "edit" && modalOrder ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
           onClick={() => setModalState(null)}
         >
           <div
-            className="relative w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl"
+            className="relative w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <button
               type="button"
               aria-label="Close"
               onClick={() => setModalState(null)}
-              className="absolute top-4 right-4 cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c]"
+              className="absolute top-4 right-4 hidden cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c] sm:block"
             >
               ✕
             </button>
-            <div className="space-y-1">
-              <h2 className="text-[24px] leading-[32px] font-medium text-[#414c3c]">Edit Order</h2>
-              <p className="text-[13px] leading-[18px] text-[#7b7b7b]">
-                Your delivery is scheduled to arrive on{" "}
-                <strong className="font-medium text-[#414c3c]">
-                  {formatDayBadge(modalOrder.serviceDate)}, {slotLabel(modalOrder.mealSlot).window}.
+            <div className="space-y-1.5">
+              <h2 className="text-[22px] leading-[28px] font-medium text-[#414c3c] sm:text-[24px] sm:leading-[32px]">
+                Edit Order
+              </h2>
+              <p className="text-[12px] leading-[18px] text-[#5a6554] sm:text-[13px]">
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <svg className="h-3.5 w-3.5 shrink-0 text-[#414c3c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+                    <path d="M15 18H9" />
+                    <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+                    <circle cx="17" cy="18" r="2" />
+                    <circle cx="7" cy="18" r="2" />
+                  </svg>
+                  <span>Your delivery is estimated to arrive on</span>
+                </span>
+                <strong className="mt-0.5 block font-semibold text-[#1a1818]">
+                  {formatDayBadge(modalOrder.serviceDate)}, {slotLabel(modalOrder.mealSlot).window}
                 </strong>
               </p>
             </div>
@@ -832,27 +888,41 @@ export function DashboardView({
             <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => setModalState({ type: "reschedule", orderId: modalOrder.id })}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#414c3c] py-2.5 text-[14px] font-medium text-[#414c3c] hover:bg-[#f2f5f1]"
+                onClick={() => {
+                  setRescheduleDropdownOpen(false);
+                  setReschedulePicked(null);
+                  setModalState({ type: "reschedule", orderId: modalOrder.id });
+                }}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#414c3c]/70 py-2.5 text-[14px] font-medium text-[#1a1818] hover:bg-[#f2f5f1]"
               >
                 <span>Reschedule</span>
-                <span aria-hidden="true">📅</span>
+                <svg className="h-4 w-4 text-[#414c3c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
               </button>
               <button
                 type="button"
                 onClick={() => setModalState({ type: "skip_confirm", orderId: modalOrder.id })}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#414c3c] py-2.5 text-[14px] font-medium text-[#414c3c] hover:bg-[#f2f5f1]"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#414c3c]/70 py-2.5 text-[14px] font-medium text-[#1a1818] hover:bg-[#f2f5f1]"
               >
-                <span>Skip This Meal</span>
-                <span aria-hidden="true">⏭</span>
+                <span>Skip this meal</span>
+                <svg className="h-4 w-4 text-[#414c3c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
               </button>
               <button
                 type="button"
                 onClick={() => setModalState({ type: "swap", orderId: modalOrder.id })}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#414c3c] py-2.5 text-[14px] font-medium text-[#414c3c] hover:bg-[#f2f5f1]"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#414c3c]/70 py-2.5 text-[14px] font-medium text-[#1a1818] hover:bg-[#f2f5f1]"
               >
                 <span>Swap Meal</span>
-                <span aria-hidden="true">↻</span>
+                <svg className="h-4 w-4 text-[#414c3c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
               </button>
             </div>
 
@@ -865,8 +935,9 @@ export function DashboardView({
 
       {/* Skip Meal Confirm Modal (Figma Dashboard / Skip Meal Confirm) */}
       {modalState?.type === "skip_confirm" && modalOrder ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4">
+          <div className="w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6">
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#e2e573] text-[#1a1818]">
               <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="3" y="4" width="14" height="13" rx="2" />
@@ -906,21 +977,24 @@ export function DashboardView({
       {/* Modal 2: Swap Meal (Figma 1696:157890) */}
       {modalState?.type === "swap" && modalOrder ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
           onClick={() => setModalState(null)}
         >
           <div
-            className="relative max-h-[85vh] w-full max-w-[660px] space-y-4 overflow-y-auto rounded-[20px] bg-white p-6 shadow-xl"
+            className="relative max-h-[85vh] w-full max-w-none space-y-4 overflow-y-auto rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 shadow-xl sm:max-w-[660px] sm:rounded-[20px] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <div className="w-6" />
-              <h2 className="text-[24px] leading-[32px] font-medium text-[#414c3c]">Swap Meal</h2>
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
+            <div className="flex items-center justify-center sm:justify-between">
+              <div className="hidden w-6 sm:block" />
+              <h2 className="text-[22px] leading-[28px] font-medium text-[#414c3c] sm:text-[24px] sm:leading-[32px]">
+                Swap Meal
+              </h2>
               <button
                 type="button"
                 aria-label="Close"
                 onClick={() => setModalState(null)}
-                className="cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c]"
+                className="hidden cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c] sm:block"
               >
                 ✕
               </button>
@@ -931,11 +1005,11 @@ export function DashboardView({
                 No compatible alternative meals available for your dietary profile.
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
                 {compatibleMeals.map((meal) => (
                   <div
                     key={meal.id}
-                    className="flex flex-col gap-2.5 rounded-[14px] border border-[#ebe0c9] bg-white p-3"
+                    className="flex w-[78%] shrink-0 snap-start flex-col gap-2.5 rounded-[14px] border border-[#ebe0c9] bg-white p-3 sm:w-auto sm:shrink"
                   >
                     <div className="relative h-[140px] w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]">
                       <Image
@@ -988,53 +1062,140 @@ export function DashboardView({
       {/* Modal 3: Reschedule / 01 Sheet (Figma 1696:158073) */}
       {modalState?.type === "reschedule" && modalOrder ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
           onClick={() => setModalState(null)}
         >
           <div
-            className="relative w-full max-w-[380px] space-y-4 rounded-[20px] bg-white p-6 text-center shadow-xl"
+            className="relative w-full max-w-none space-y-4 rounded-t-[24px] rounded-b-none bg-white px-5 pt-3 pb-7 text-center shadow-xl sm:max-w-[380px] sm:rounded-[20px] sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
+            <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <button
               type="button"
               aria-label="Close"
               onClick={() => setModalState(null)}
-              className="absolute top-4 right-4 cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c]"
+              className="absolute top-4 right-4 hidden cursor-pointer text-sm text-[#7b7b7b] hover:text-[#414c3c] sm:block"
             >
               ✕
             </button>
-            <h2 className="text-[24px] leading-[32px] font-medium text-[#414c3c]">Reschedule</h2>
+            <h2 className="text-[22px] leading-[28px] font-medium text-[#414c3c] sm:text-[24px] sm:leading-[32px]">
+              Reschedule
+            </h2>
 
-            <select
-              value={rescheduleWindow}
-              onChange={(e) => setRescheduleWindow(e.target.value)}
-              className="w-full rounded-full border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#414c3c] focus:border-[#414c3c] focus:outline-none"
-            >
-              {TIME_WINDOWS.map((w) => (
-                <option key={w} value={w}>
-                  {w}
-                </option>
-              ))}
-            </select>
+            {/* Mobile 3-state Reschedule Dropdown (Figma Reschedule / 01–03) */}
+            <div className="space-y-3 text-left sm:hidden">
+              <button
+                type="button"
+                onClick={() => setRescheduleDropdownOpen((prev) => !prev)}
+                className="flex w-full cursor-pointer items-center justify-between rounded-full border border-[#414c3c]/70 bg-white px-4 py-2.5 text-[14px] text-[#7b7b7b]"
+              >
+                <span className={reschedulePicked ? "font-medium text-[#1a1818]" : "text-[#7b7b7b]"}>
+                  {reschedulePicked ?? "Select Time Window"}
+                </span>
+                <svg
+                  className={`h-4 w-4 text-[#414c3c] transition-transform ${rescheduleDropdownOpen ? "rotate-180" : ""}`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setNotice({
-                  message: `Delivery moved to ${rescheduleWindow}`,
-                  actionLabel: "View",
-                  actionHref: "/orders",
-                });
-                setModalState(null);
-              }}
-              className="w-full cursor-pointer rounded-full bg-[#414c3c] py-2.5 text-[14px] font-medium text-white hover:bg-[#323b2e]"
-            >
-              Save Time Window
-            </button>
+              {rescheduleDropdownOpen ? (
+                <div className="space-y-1 px-1">
+                  {TIME_WINDOWS.map((w) => {
+                    const selected = reschedulePicked === w;
+                    return (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => {
+                          setReschedulePicked(w);
+                          setRescheduleWindow(w);
+                        }}
+                        className="flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-2.5 text-[14px] text-[#1a1818] transition hover:bg-[#f8f4ec]"
+                      >
+                        <span className={selected ? "font-medium text-[#414c3c]" : "font-normal"}>
+                          {w}
+                        </span>
+                        {selected ? (
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#414c3c] text-white">
+                            <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M20 6 9 17l-5-5" />
+                            </svg>
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
 
-            <p className="text-[12px] text-[#7b7b7b]">
-              Edit your meals up to 6 hours before dispatch.
-            </p>
+              <p className="text-center text-[11px] text-[#7b7b7b]">
+                Edit your meals up to 6 hours before dispatch.
+              </p>
+
+              {rescheduleDropdownOpen ? (
+                <button
+                  type="button"
+                  disabled={!reschedulePicked}
+                  onClick={() => {
+                    if (!reschedulePicked) return;
+                    setNotice({
+                      message: `Delivery moved to ${reschedulePicked}`,
+                      actionLabel: "View",
+                      actionHref: "/orders",
+                    });
+                    setModalState(null);
+                  }}
+                  className={`w-full rounded-full py-2.5 text-[14px] font-medium text-white transition ${
+                    reschedulePicked
+                      ? "cursor-pointer bg-[#414c3c] hover:bg-[#323b2e]"
+                      : "cursor-not-allowed bg-[#a8a8a8]"
+                  }`}
+                >
+                  Confirm Time
+                </button>
+              ) : null}
+            </div>
+
+            {/* Desktop Reschedule (unchanged) */}
+            <div className="hidden space-y-4 sm:block">
+              <select
+                value={rescheduleWindow}
+                onChange={(e) => setRescheduleWindow(e.target.value)}
+                className="w-full rounded-full border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#414c3c] focus:border-[#414c3c] focus:outline-none"
+              >
+                {TIME_WINDOWS.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice({
+                    message: `Delivery moved to ${rescheduleWindow}`,
+                    actionLabel: "View",
+                    actionHref: "/orders",
+                  });
+                  setModalState(null);
+                }}
+                className="w-full cursor-pointer rounded-full bg-[#414c3c] py-2.5 text-[14px] font-medium text-white hover:bg-[#323b2e]"
+              >
+                Save Time Window
+              </button>
+
+              <p className="text-[12px] text-[#7b7b7b]">
+                Edit your meals up to 6 hours before dispatch.
+              </p>
+            </div>
           </div>
         </div>
       ) : null}
