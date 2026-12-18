@@ -2,6 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { FormModal } from "@/components/FormModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 interface PricingBand {
   id: string;
@@ -89,8 +92,53 @@ export function PricingView() {
     );
   };
 
+  const [showAddBandModal, setShowAddBandModal] = useState(false);
+  const [bandFrom, setBandFrom] = useState("");
+  const [bandTo, setBandTo] = useState("");
+  const [bandRate, setBandRate] = useState("");
+  const [bandEffectiveFrom, setBandEffectiveFrom] = useState("");
+  const [bandReason, setBandReason] = useState("");
+  const [bandModalError, setBandModalError] = useState<string | null>(null);
+
   const handleAddBand = () => {
-    setToast("All standard volume tiers (1–14 up to 90+) are already configured.");
+    setBandModalError(null);
+    setShowAddBandModal(true);
+  };
+
+  const handleAddBandSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const minMeals = Number.parseInt(bandFrom.trim(), 10);
+    const maxMeals = bandTo.trim() ? Number.parseInt(bandTo.trim(), 10) : null;
+    const rateRupees = Number.parseInt(bandRate.replace(/[^\d]/g, ""), 10);
+    if (
+      Number.isNaN(minMeals) ||
+      minMeals <= 0 ||
+      Number.isNaN(rateRupees) ||
+      rateRupees <= 0 ||
+      !bandEffectiveFrom.trim() ||
+      !bandReason.trim()
+    ) {
+      setBandModalError("Please fill in from meals, rate per meal, effective date, and reason.");
+      return;
+    }
+    const label = maxMeals !== null ? `${minMeals}–${maxMeals} meals` : `${minMeals}+ meals`;
+    const newBand: PricingBand = {
+      id: `b-${Date.now()}`,
+      label,
+      minMeals,
+      maxMeals,
+      ratePerMealPaise: rateRupees * 100,
+    };
+    setBands((prev) => [...prev, newBand].sort((a, b) => a.minMeals - b.minMeals));
+    showAdminToast("Band saved as draft", "Publish the rate card after approval.");
+    setToast(`Saved draft band ${label} at ₹${rateRupees}/meal (${bandReason.trim()}).`);
+    setBandFrom("");
+    setBandTo("");
+    setBandRate("");
+    setBandEffectiveFrom("");
+    setBandReason("");
+    setBandModalError(null);
+    setShowAddBandModal(false);
   };
 
   const handleSaveDraft = () => {
@@ -119,6 +167,17 @@ export function PricingView() {
     setReason("");
     setToast("Rate card published. Existing paid subscriptions remain unchanged.");
   };
+
+  if (bands.length === 0 && !showAddBandModal) {
+    return (
+      <AdminEmptyState
+        title="No price bands yet"
+        description="Customers cannot buy a plan until a rate is set."
+        actionLabel="+ Add band"
+        onAction={handleAddBand}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3.5 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">
@@ -474,6 +533,102 @@ export function PricingView() {
         onCancel={() => setPublishBlockers(null)}
         onConfirm={() => setPublishBlockers(null)}
       />
+
+      {/* Popup - Add price band */}
+      <FormModal
+        open={showAddBandModal}
+        title="Add a price band"
+        cancelLabel="Cancel"
+        submitLabel="Save as draft"
+        onCancel={() => {
+          setShowAddBandModal(false);
+          setBandModalError(null);
+        }}
+        onSubmit={handleAddBandSubmit}
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="ab-from" className="block text-[11px] text-[#7b7b7b]">
+              From meals *
+            </label>
+            <input
+              id="ab-from"
+              type="text"
+              inputMode="numeric"
+              value={bandFrom}
+              onChange={(e) => setBandFrom(e.target.value)}
+              placeholder="For example, 120"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="ab-to" className="block text-[11px] text-[#7b7b7b]">
+              To meals
+            </label>
+            <input
+              id="ab-to"
+              type="text"
+              inputMode="numeric"
+              value={bandTo}
+              onChange={(e) => setBandTo(e.target.value)}
+              placeholder="No upper limit"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="ab-rate" className="block text-[11px] text-[#7b7b7b]">
+              Rate per meal *
+            </label>
+            <input
+              id="ab-rate"
+              type="text"
+              inputMode="numeric"
+              value={bandRate}
+              onChange={(e) => setBandRate(e.target.value)}
+              placeholder="₹"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="ab-eff" className="block text-[11px] text-[#7b7b7b]">
+              Effective from *
+            </label>
+            <input
+              id="ab-eff"
+              type="text"
+              value={bandEffectiveFrom}
+              onChange={(e) => setBandEffectiveFrom(e.target.value)}
+              placeholder="Select date"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="ab-reason" className="block text-[11px] text-[#7b7b7b]">
+            Reason for change *
+          </label>
+          <input
+            id="ab-reason"
+            type="text"
+            value={bandReason}
+            onChange={(e) => setBandReason(e.target.value)}
+            placeholder="Add a reason for the audit log"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+
+        <p className="text-[11px] text-[#8d887e]">
+          Bands cannot overlap. Paid plans keep their rate.
+        </p>
+
+        {bandModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{bandModalError}</p>
+        ) : null}
+      </FormModal>
     </div>
   );
 }

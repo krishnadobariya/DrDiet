@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { FormModal } from "@/components/FormModal";
+import { showAdminToast } from "@/components/AdminToast";
 
 interface IngredientItem {
   id: string;
@@ -73,6 +75,10 @@ const INGREDIENT_TAGS = ["High protein", "Paneer", "Lentil", "Rice", "Sprouts", 
 
 export function CategoriesView() {
   const [ingredients, setIngredients] = useState<IngredientItem[]>(INITIAL_INGREDIENTS);
+  const [categories, setCategories] = useState(CATEGORIES);
+  const [cuisines, setCuisines] = useState(CUISINES);
+  const [restrictionTags, setRestrictionTags] = useState(RESTRICTION_TAGS);
+  const [ingredientTags, setIngredientTags] = useState(INGREDIENT_TAGS);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("i9"); // Paneer selected by default
   const [draft, setDraft] = useState<IngredientItem>(INITIAL_INGREDIENTS[8]!);
@@ -81,6 +87,25 @@ export function CategoriesView() {
   const [toast, setToast] = useState<string | null>(null);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [showAddIngredientModal, setShowAddIngredientModal] = useState(false);
+  const [ingName, setIngName] = useState("");
+  const [ingTag, setIngTag] = useState("None");
+  const [ingAllergens, setIngAllergens] = useState<string[]>([]);
+  const [ingModalError, setIngModalError] = useState<string | null>(null);
+
+  const [showAddCatModal, setShowAddCatModal] = useState(false);
+  const [catName, setCatName] = useState("");
+  const [catMealTime, setCatMealTime] = useState("");
+  const [catModalError, setCatModalError] = useState<string | null>(null);
+
+  const [showAddCuisineModal, setShowAddCuisineModal] = useState(false);
+  const [cuisineName, setCuisineName] = useState("");
+  const [cuisineModalError, setCuisineModalError] = useState<string | null>(null);
+
+  const [showAddTagModal, setShowAddTagModal] = useState(false);
+  const [tagName, setTagName] = useState("");
+  const [tagType, setTagType] = useState<"Restriction" | "Ingredient" | "">("");
+  const [tagModalError, setTagModalError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -126,24 +151,53 @@ export function CategoriesView() {
     setModalError(null);
     setReason("");
     setErrorMsg(null);
+    showAdminToast("Ingredient saved", "Meals using it have been updated.");
     setToast(`Saved changes to ${draft.name}.`);
   };
 
   const handleAddIngredient = () => {
+    setIngModalError(null);
+    setShowAddIngredientModal(true);
+  };
+
+  const handleToggleNewIngAllergen = (alg: string) => {
+    if (alg === "None of these") {
+      setIngAllergens(["None of these"]);
+      return;
+    }
+    setIngAllergens((prev) => {
+      const cleaned = prev.filter((a) => a !== "None of these");
+      return cleaned.includes(alg) ? cleaned.filter((a) => a !== alg) : [...cleaned, alg];
+    });
+  };
+
+  const handleAddIngredientSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ingName.trim() || ingAllergens.length === 0) {
+      setIngModalError("Please enter an ingredient name and choose allergens.");
+      return;
+    }
     const newId = `i-${ingredients.length + 1}`;
+    const finalAllergens = ingAllergens.includes("None of these") ? [] : ingAllergens;
     const created: IngredientItem = {
       id: newId,
-      name: "New ingredient",
-      allergens: [],
+      name: ingName.trim(),
+      allergens: finalAllergens,
       usedInCount: 0,
       usedInMeals: [],
-      tag: "High protein",
+      tag: ingTag === "None" ? "High protein" : ingTag,
       active: true,
     };
     setIngredients((prev) => [created, ...prev]);
     setSelectedId(created.id);
     setDraft(created);
-    setToast("Created new ingredient draft.");
+    setIngName("");
+    setIngTag("None");
+    setIngAllergens([]);
+    setIngModalError(null);
+    setShowAddIngredientModal(false);
+    showAdminToast("Added to the list", "You can now use it on meals.");
+    setToast(`Added ingredient "${created.name}".`);
   };
 
   const canArchive = draft.usedInCount === 0;
@@ -265,14 +319,17 @@ export function CategoriesView() {
               <h2 className="text-[13.5px] font-semibold text-[#1a1818]">Categories</h2>
               <button
                 type="button"
-                onClick={() => setToast("Category creation opens in Catalogue settings.")}
+                onClick={() => {
+                  setCatModalError(null);
+                  setShowAddCatModal(true);
+                }}
                 className="text-[11px] font-medium text-[#1a1818] hover:underline"
               >
                 + Add
               </button>
             </div>
             <div className="mt-1.5 divide-y divide-[#ebe0c9]/70 text-[12.5px]">
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <div key={c.name} className="flex items-center justify-between py-2">
                   <span className="font-medium text-[#1a1818]">{c.name}</span>
                   <div className="flex items-center gap-3">
@@ -292,14 +349,17 @@ export function CategoriesView() {
               <h2 className="text-[14px] font-semibold text-[#1a1818]">Cuisines</h2>
               <button
                 type="button"
-                onClick={() => setToast("Add cuisine option.")}
+                onClick={() => {
+                  setCuisineModalError(null);
+                  setShowAddCuisineModal(true);
+                }}
                 className="text-[11.5px] font-medium text-[#1a1818] hover:underline"
               >
                 + Add
               </button>
             </div>
             <div className="mt-1.5 divide-y divide-[#ebe0c9]/70 text-[12.5px]">
-              {CUISINES.map((c) => (
+              {cuisines.map((c) => (
                 <div key={c.name} className="flex items-center justify-between py-2">
                   <span className="font-medium text-[#1a1818]">{c.name}</span>
                   <div className="flex items-center gap-3">
@@ -319,14 +379,18 @@ export function CategoriesView() {
               <h2 className="text-[14px] font-semibold text-[#1a1818]">Restriction tags</h2>
               <button
                 type="button"
-                onClick={() => setToast("Add restriction tag.")}
+                onClick={() => {
+                  setTagType("Restriction");
+                  setTagModalError(null);
+                  setShowAddTagModal(true);
+                }}
                 className="text-[11.5px] font-medium text-[#1a1818] hover:underline"
               >
                 + Add
               </button>
             </div>
             <div className="mt-1.5 divide-y divide-[#ebe0c9]/70 text-[12.5px]">
-              {RESTRICTION_TAGS.map((r) => (
+              {restrictionTags.map((r) => (
                 <div key={r.name} className="flex items-center justify-between py-2">
                   <span className="font-medium text-[#1a1818]">{r.name}</span>
                   <div className="flex items-center gap-3">
@@ -347,14 +411,18 @@ export function CategoriesView() {
                 <h2 className="text-[14px] font-semibold text-[#1a1818]">Ingredient tags</h2>
                 <button
                   type="button"
-                  onClick={() => setToast("Add ingredient tag.")}
+                  onClick={() => {
+                    setTagType("Ingredient");
+                    setTagModalError(null);
+                    setShowAddTagModal(true);
+                  }}
                   className="text-[11.5px] font-medium text-[#1a1818] hover:underline"
                 >
                   + Add
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {INGREDIENT_TAGS.map((t) => (
+                {ingredientTags.map((t) => (
                   <span
                     key={t}
                     className="rounded-full border border-[#d6cfc0] bg-white px-3 py-1 text-[11.5px] text-[#1a1818]"
@@ -544,6 +612,253 @@ export function CategoriesView() {
         }}
         onConfirm={executeSaveIngredient}
       />
+
+      {/* Popup - Add ingredient */}
+      <FormModal
+        open={showAddIngredientModal}
+        title="Add an ingredient"
+        cancelLabel="Cancel"
+        submitLabel="Add ingredient"
+        onCancel={() => {
+          setShowAddIngredientModal(false);
+          setIngModalError(null);
+        }}
+        onSubmit={handleAddIngredientSubmit}
+      >
+        <div>
+          <label htmlFor="ai-name" className="block text-[11px] text-[#7b7b7b]">
+            Name *
+          </label>
+          <input
+            id="ai-name"
+            type="text"
+            value={ingName}
+            onChange={(e) => setIngName(e.target.value)}
+            placeholder="Ingredient name"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="ai-tag" className="block text-[11px] text-[#7b7b7b]">
+            Ingredient tag
+          </label>
+          <select
+            id="ai-tag"
+            value={ingTag}
+            onChange={(e) => setIngTag(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+          >
+            <option value="None">None</option>
+            <option value="High protein">High protein</option>
+            <option value="Gluten-free">Gluten-free</option>
+            <option value="Dairy">Dairy</option>
+          </select>
+        </div>
+
+        <div>
+          <p className="text-[11px] text-[#7b7b7b]">Allergens * (choose all that apply)</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(
+              [
+                "Dairy",
+                "Egg",
+                "Gluten",
+                "Peanuts",
+                "Tree nuts",
+                "Soy",
+                "Sesame",
+                "None of these",
+              ] as const
+            ).map((alg) => {
+              const selected = ingAllergens.includes(alg);
+              return (
+                <button
+                  key={alg}
+                  type="button"
+                  onClick={() => handleToggleNewIngAllergen(alg)}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                    selected
+                      ? "border-[#414c3c] bg-[#414c3c] text-white"
+                      : "border-[#d6cfc0] bg-white text-[#1a1818] hover:bg-[#f8f4ec]"
+                  }`}
+                >
+                  {alg}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {ingModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{ingModalError}</p>
+        ) : null}
+      </FormModal>
+
+      {/* Popup - Add category */}
+      <FormModal
+        open={showAddCatModal}
+        title="Add a category"
+        cancelLabel="Cancel"
+        submitLabel="Add category"
+        onCancel={() => {
+          setShowAddCatModal(false);
+          setCatModalError(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!catName.trim() || !catMealTime) {
+            setCatModalError("Please enter a category name and meal time.");
+            return;
+          }
+          setCategories((prev) => [...prev, { name: catName.trim(), count: "0 meals" }]);
+          showAdminToast("Added to the list", "You can now use it on meals.");
+          setToast(`Added category "${catName.trim()}".`);
+          setCatName("");
+          setCatMealTime("");
+          setCatModalError(null);
+          setShowAddCatModal(false);
+        }}
+      >
+        <div>
+          <label htmlFor="ac-name" className="block text-[11px] text-[#7b7b7b]">
+            Category name *
+          </label>
+          <input
+            id="ac-name"
+            type="text"
+            value={catName}
+            onChange={(e) => setCatName(e.target.value)}
+            placeholder="For example, Snack"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label htmlFor="ac-time" className="block text-[11px] text-[#7b7b7b]">
+            Meal time *
+          </label>
+          <select
+            id="ac-time"
+            value={catMealTime}
+            onChange={(e) => setCatMealTime(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+          >
+            <option value="">Choose</option>
+            <option value="Breakfast">Breakfast</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Both">Both</option>
+          </select>
+        </div>
+        {catModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{catModalError}</p>
+        ) : null}
+      </FormModal>
+
+      {/* Popup - Add cuisine */}
+      <FormModal
+        open={showAddCuisineModal}
+        title="Add a cuisine"
+        cancelLabel="Cancel"
+        submitLabel="Add cuisine"
+        onCancel={() => {
+          setShowAddCuisineModal(false);
+          setCuisineModalError(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!cuisineName.trim()) {
+            setCuisineModalError("Please enter a cuisine name.");
+            return;
+          }
+          setCuisines((prev) => [...prev, { name: cuisineName.trim(), count: "0 meals" }]);
+          showAdminToast("Added to the list", "You can now use it on meals.");
+          setToast(`Added cuisine "${cuisineName.trim()}".`);
+          setCuisineName("");
+          setCuisineModalError(null);
+          setShowAddCuisineModal(false);
+        }}
+      >
+        <div>
+          <label htmlFor="acu-name" className="block text-[11px] text-[#7b7b7b]">
+            Cuisine name *
+          </label>
+          <input
+            id="acu-name"
+            type="text"
+            value={cuisineName}
+            onChange={(e) => setCuisineName(e.target.value)}
+            placeholder="For example, Gujarati"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+        {cuisineModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{cuisineModalError}</p>
+        ) : null}
+      </FormModal>
+
+      {/* Popup - Add tag */}
+      <FormModal
+        open={showAddTagModal}
+        title="Add a tag"
+        cancelLabel="Cancel"
+        submitLabel="Add tag"
+        onCancel={() => {
+          setShowAddTagModal(false);
+          setTagModalError(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!tagName.trim() || !tagType) {
+            setTagModalError("Please enter a tag name and select a tag type.");
+            return;
+          }
+          if (tagType === "Restriction") {
+            setRestrictionTags((prev) => [...prev, { name: tagName.trim(), count: "0 meals" }]);
+          } else {
+            setIngredientTags((prev) => [...prev, tagName.trim()]);
+          }
+          showAdminToast("Added to the list", "You can now use it on meals.");
+          setToast(`Added ${tagType.toLowerCase()} tag "${tagName.trim()}".`);
+          setTagName("");
+          setTagType("");
+          setTagModalError(null);
+          setShowAddTagModal(false);
+        }}
+      >
+        <div>
+          <label htmlFor="at-name" className="block text-[11px] text-[#7b7b7b]">
+            Tag name *
+          </label>
+          <input
+            id="at-name"
+            type="text"
+            value={tagName}
+            onChange={(e) => setTagName(e.target.value)}
+            placeholder="Tag name"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label htmlFor="at-type" className="block text-[11px] text-[#7b7b7b]">
+            Tag type *
+          </label>
+          <select
+            id="at-type"
+            value={tagType}
+            onChange={(e) =>
+              setTagType(e.target.value as "Restriction" | "Ingredient" | "")
+            }
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+          >
+            <option value="">Restriction or Ingredient</option>
+            <option value="Restriction">Restriction</option>
+            <option value="Ingredient">Ingredient</option>
+          </select>
+        </div>
+        {tagModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{tagModalError}</p>
+        ) : null}
+      </FormModal>
     </div>
   );
 }

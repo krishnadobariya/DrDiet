@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type TxStatus = "Paid" | "Failed";
 type MainTab = "Transactions" | "Wallet ledger" | "Reconciliation";
@@ -249,6 +251,10 @@ export function PaymentsView() {
     setAdjAmountInput("0");
     setAdjReason("");
     setAdjError(null);
+    showAdminToast(
+      "Sent for approval",
+      "The balance changes only after approval.",
+    );
     setToast(
       `Posted ${adjMode === "Add credit" ? "+" : "-"}${formatInr(deltaPaise)} ledger entry for ${adjCustomer}.`,
     );
@@ -271,11 +277,24 @@ export function PaymentsView() {
     }
     setConfirmKind(null);
     setModalError(null);
+    showAdminToast(
+      "Reversal requested",
+      "No money moves until it is approved.",
+    );
     setToast(`Submitted payment reversal request for ${revRef} (${revReason.trim()}).`);
     setRevRef("");
     setRevReason("");
     setRevError(null);
   };
+
+  if (INITIAL_TRANSACTIONS.length === 0) {
+    return (
+      <AdminEmptyState
+        title="No transactions in this period"
+        description="Choose different dates to see payments."
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">

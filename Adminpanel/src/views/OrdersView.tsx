@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type OrderStatus =
   | "Locked"
@@ -197,6 +199,7 @@ export function OrdersView() {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)),
     );
+    showAdminToast("Order status updated", "The new status shows in daily orders.");
   };
 
   const renderActionButton = (order: DailyOrder) => {
@@ -254,6 +257,15 @@ export function OrdersView() {
         );
     }
   };
+
+  if (filteredOrders.length === 0) {
+    return (
+      <AdminEmptyState
+        title="No orders for this day"
+        description="Pick another date to see its orders."
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)]">

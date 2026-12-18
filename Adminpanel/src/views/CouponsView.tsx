@@ -2,6 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { FormModal } from "@/components/FormModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type CouponStatus = "Active" | "Scheduled" | "Expired";
 type DiscountType = "Fixed amount" | "Percentage";
@@ -124,6 +127,19 @@ export function CouponsView() {
   const [toast, setToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showDeactivateModal, setShowDeactivateModal] = useState<boolean>(false);
+  const [showNewCouponModal, setShowNewCouponModal] = useState<boolean>(false);
+  const [newCode, setNewCode] = useState("");
+  const [newType, setNewType] = useState<"Fixed amount" | "Percentage">("Fixed amount");
+  const [newValue, setNewValue] = useState("");
+  const [newMinOrder, setNewMinOrder] = useState("");
+  const [newMaxDiscount, setNewMaxDiscount] = useState("");
+  const [newStartDate, setNewStartDate] = useState("");
+  const [newEndDate, setNewEndDate] = useState("");
+  const [newTotalUses, setNewTotalUses] = useState("");
+  const [newUsesPerCustomer, setNewUsesPerCustomer] = useState("1");
+  const [newWhoCanUse, setNewWhoCanUse] = useState("All customers");
+  const [newPlans, setNewPlans] = useState("All plans");
+  const [newCouponError, setNewCouponError] = useState<string | null>(null);
 
   const filteredCoupons = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -143,23 +159,38 @@ export function CouponsView() {
   };
 
   const handleNewCoupon = () => {
+    setNewCouponError(null);
+    setShowNewCouponModal(true);
+  };
+
+  const handleCreateCouponSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedCode = newCode.trim().toUpperCase();
+    const numericVal = Number.parseInt(newValue.replace(/[^\d]/g, ""), 10);
+    if (!cleanedCode || Number.isNaN(numericVal) || numericVal <= 0) {
+      setNewCouponError("Please enter a coupon code and a valid value.");
+      return;
+    }
     const newId = `CP-${coupons.length + 1}`;
+    const valuePaise = newType === "Fixed amount" ? numericVal * 100 : numericVal;
+    const maxDiscNum = Number.parseInt(newMaxDiscount.replace(/[^\d]/g, ""), 10);
     const created: CouponItem = {
       id: newId,
-      code: "NEWDIET150",
-      discountType: "Fixed amount",
-      valueNum: 15_000,
-      maxDiscountPaise: 15_000,
-      whoCanUse: "All customers",
-      validLabel: "Not set",
+      code: cleanedCode,
+      discountType: newType,
+      valueNum: valuePaise,
+      maxDiscountPaise: !Number.isNaN(maxDiscNum) && maxDiscNum > 0 ? maxDiscNum * 100 : valuePaise,
+      whoCanUse: newWhoCanUse,
+      validLabel:
+        newStartDate && newEndDate ? `${newStartDate} – ${newEndDate}` : "Not set",
       usedCount: 0,
-      totalUsesLimit: "100",
-      usesPerCustomer: 1,
-      minimumOrder: "Not set",
-      startDate: "Not set",
-      endDate: "Not set",
-      customerEligibility: "All customers",
-      planEligibility: "All plans",
+      totalUsesLimit: newTotalUses.trim() || "No limit",
+      usesPerCustomer: Number.parseInt(newUsesPerCustomer, 10) || 1,
+      minimumOrder: newMinOrder.trim() ? `₹${newMinOrder.trim()}` : "Not set",
+      startDate: newStartDate || "Not set",
+      endDate: newEndDate || "Not set",
+      customerEligibility: newWhoCanUse,
+      planEligibility: newPlans,
       status: "Scheduled",
     };
     setCoupons((prev) => [created, ...prev]);
@@ -167,6 +198,17 @@ export function CouponsView() {
     setDraft(created);
     setReason("");
     setErrorMsg(null);
+    setNewCode("");
+    setNewValue("");
+    setNewMinOrder("");
+    setNewMaxDiscount("");
+    setNewStartDate("");
+    setNewEndDate("");
+    setNewTotalUses("");
+    setNewUsesPerCustomer("1");
+    setNewCouponError(null);
+    setShowNewCouponModal(false);
+    showAdminToast("Coupon created", "It works from its start date.");
     setToast(`Created coupon ${created.code} in Scheduled state.`);
   };
 
@@ -187,6 +229,7 @@ export function CouponsView() {
     setDraft(normalized);
     setReason("");
     setErrorMsg(null);
+    showAdminToast("Changes saved", "The change is recorded in the audit log.");
     setToast(`Saved changes to ${normalized.code} (logged).`);
   };
 
@@ -195,6 +238,7 @@ export function CouponsView() {
     setCoupons((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
     setDraft(updated);
     setErrorMsg(null);
+    showAdminToast("Coupon deactivated", `${updated.code} can no longer be applied.`);
     setToast(`Deactivated coupon ${updated.code}.`);
   };
 
@@ -204,6 +248,17 @@ export function CouponsView() {
           draft.customerEligibility.toLowerCase().includes("first") ? "first plan" : "order"
         }`
       : `Get ${draft.valueNum}% off (up to ${formatInr(draft.maxDiscountPaise)})`;
+
+  if (coupons.length === 0 && !showNewCouponModal) {
+    return (
+      <AdminEmptyState
+        title="No coupons yet"
+        description="Create a code to offer a discount."
+        actionLabel="+ New coupon"
+        onAction={handleNewCoupon}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3.5 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">
@@ -630,6 +685,189 @@ export function CouponsView() {
           setShowDeactivateModal(false);
         }}
       />
+
+      {/* Popup - New coupon */}
+      <FormModal
+        open={showNewCouponModal}
+        title="New coupon"
+        cancelLabel="Cancel"
+        submitLabel="Create coupon"
+        onCancel={() => {
+          setShowNewCouponModal(false);
+          setNewCouponError(null);
+        }}
+        onSubmit={handleCreateCouponSubmit}
+      >
+        <div>
+          <label htmlFor="nc-code" className="block text-[11px] text-[#7b7b7b]">
+            Code *
+          </label>
+          <input
+            id="nc-code"
+            type="text"
+            value={newCode}
+            onChange={(e) => setNewCode(e.target.value)}
+            placeholder="For example, NEWYEAR"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="nc-type" className="block text-[11px] text-[#7b7b7b]">
+              Discount type *
+            </label>
+            <select
+              id="nc-type"
+              value={newType}
+              onChange={(e) =>
+                setNewType(e.target.value === "Percentage" ? "Percentage" : "Fixed amount")
+              }
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="Fixed amount">Fixed amount</option>
+              <option value="Percentage">Percentage</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="nc-val" className="block text-[11px] text-[#7b7b7b]">
+              Value *
+            </label>
+            <input
+              id="nc-val"
+              type="text"
+              value={newValue}
+              onChange={(e) => setNewValue(e.target.value)}
+              placeholder={newType === "Fixed amount" ? "₹" : "%"}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="nc-min" className="block text-[11px] text-[#7b7b7b]">
+              Minimum order
+            </label>
+            <input
+              id="nc-min"
+              type="text"
+              value={newMinOrder}
+              onChange={(e) => setNewMinOrder(e.target.value)}
+              placeholder="₹"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="nc-max" className="block text-[11px] text-[#7b7b7b]">
+              Maximum discount
+            </label>
+            <input
+              id="nc-max"
+              type="text"
+              value={newMaxDiscount}
+              onChange={(e) => setNewMaxDiscount(e.target.value)}
+              placeholder="₹"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="nc-start" className="block text-[11px] text-[#7b7b7b]">
+              Start date *
+            </label>
+            <input
+              id="nc-start"
+              type="text"
+              value={newStartDate}
+              onChange={(e) => setNewStartDate(e.target.value)}
+              placeholder="Select"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="nc-end" className="block text-[11px] text-[#7b7b7b]">
+              End date *
+            </label>
+            <input
+              id="nc-end"
+              type="text"
+              value={newEndDate}
+              onChange={(e) => setNewEndDate(e.target.value)}
+              placeholder="Select"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="nc-total" className="block text-[11px] text-[#7b7b7b]">
+              Total uses
+            </label>
+            <input
+              id="nc-total"
+              type="text"
+              value={newTotalUses}
+              onChange={(e) => setNewTotalUses(e.target.value)}
+              placeholder="No limit"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="nc-per-cust" className="block text-[11px] text-[#7b7b7b]">
+              Uses per customer
+            </label>
+            <input
+              id="nc-per-cust"
+              type="text"
+              value={newUsesPerCustomer}
+              onChange={(e) => setNewUsesPerCustomer(e.target.value)}
+              placeholder="1"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="nc-who" className="block text-[11px] text-[#7b7b7b]">
+              Who can use it
+            </label>
+            <select
+              id="nc-who"
+              value={newWhoCanUse}
+              onChange={(e) => setNewWhoCanUse(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="All customers">All customers</option>
+              <option value="New customers only">New customers only</option>
+              <option value="Renewals only">Renewals only</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="nc-plans" className="block text-[11px] text-[#7b7b7b]">
+              Plans
+            </label>
+            <select
+              id="nc-plans"
+              value={newPlans}
+              onChange={(e) => setNewPlans(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="All plans">All plans</option>
+              <option value="Monthly and Quarterly">Monthly and Quarterly</option>
+              <option value="Monthly only">Monthly only</option>
+            </select>
+          </div>
+        </div>
+
+        {newCouponError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{newCouponError}</p>
+        ) : null}
+      </FormModal>
     </div>
   );
 }

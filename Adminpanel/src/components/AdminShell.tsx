@@ -3,6 +3,7 @@
 import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AdminToastContainer } from "@/components/AdminToast";
 
 export interface AdminNavItem {
   href: string;
@@ -22,6 +23,7 @@ interface RoleConfig {
   label: AdminRole;
   userName: string;
   defaultHref: string;
+  defaultLabel: string;
   allowedHrefs: string[];
   canSwitchOutlet: boolean;
 }
@@ -31,6 +33,7 @@ const ROLE_CONFIGS: Record<AdminRole, RoleConfig> = {
     label: "Business Admin",
     userName: "Priya Nair",
     defaultHref: "/",
+    defaultLabel: "Overview",
     allowedHrefs: [
       "/",
       "/cancellations",
@@ -54,6 +57,7 @@ const ROLE_CONFIGS: Record<AdminRole, RoleConfig> = {
     label: "Super Admin",
     userName: "Priya Nair",
     defaultHref: "/",
+    defaultLabel: "Overview",
     allowedHrefs: [
       "/",
       "/cancellations",
@@ -77,6 +81,7 @@ const ROLE_CONFIGS: Record<AdminRole, RoleConfig> = {
     label: "Support",
     userName: "Priya Nair",
     defaultHref: "/support",
+    defaultLabel: "Support",
     allowedHrefs: ["/customers", "/subscriptions", "/orders", "/delivery", "/support"],
     canSwitchOutlet: false,
   },
@@ -84,6 +89,7 @@ const ROLE_CONFIGS: Record<AdminRole, RoleConfig> = {
     label: "Kitchen",
     userName: "Priya Nair",
     defaultHref: "/kitchen",
+    defaultLabel: "Kitchen",
     allowedHrefs: ["/orders", "/kitchen"],
     canSwitchOutlet: false,
   },
@@ -91,6 +97,7 @@ const ROLE_CONFIGS: Record<AdminRole, RoleConfig> = {
     label: "Delivery",
     userName: "Priya Nair",
     defaultHref: "/delivery",
+    defaultLabel: "Delivery",
     allowedHrefs: ["/orders", "/delivery", "/customers"],
     canSwitchOutlet: false,
   },
@@ -98,6 +105,7 @@ const ROLE_CONFIGS: Record<AdminRole, RoleConfig> = {
     label: "Finance",
     userName: "Priya Nair",
     defaultHref: "/payments",
+    defaultLabel: "Payments & wallet",
     allowedHrefs: ["/cancellations", "/subscriptions", "/customers", "/payments"],
     canSwitchOutlet: false,
   },
@@ -298,6 +306,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     subtitle: "Dr. Diet Operations",
   };
 
+  const isRouteAllowed = roleConfig.allowedHrefs.some((href) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href),
+  );
+  const friendlyPageName = meta.title.toLowerCase().replace(/&/g, "and");
+
   return (
     <div className="min-h-screen bg-[#f8f4ec] text-[#1a1818] md:flex">
       {/* Desktop Dark Olive Sidebar matching Figma (sticky, never scrolls away) */}
@@ -412,7 +425,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 {meta.title}
               </h1>
               <p className="truncate text-[11px] text-[#7b7b7b] sm:text-[12px]">
-                {meta.subtitle}
+                {isRouteAllowed ? meta.subtitle : "Not available for your role"}
               </p>
             </div>
           </div>
@@ -562,7 +575,34 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </nav>
         ) : null}
 
-        <main className="flex-1 p-4 lg:px-5 lg:py-3.5">{children}</main>
+        <main className="flex-1 p-4 lg:px-5 lg:py-3.5">
+          {isRouteAllowed ? (
+            children
+          ) : (
+            <div className="flex min-h-[calc(100vh-116px)] items-center justify-center rounded-[18px] border border-[#ebe0c9] bg-white px-6 py-12">
+              <div className="max-w-sm text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#fef3c7] text-[18px] font-semibold text-[#b45309]">
+                  ✕
+                </div>
+                <h2 className="mt-4 text-[16px] font-semibold text-[#1a1818]">
+                  You can&apos;t open this page
+                </h2>
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#7b7b7b]">
+                  Your role does not include {friendlyPageName}.
+                  <br />
+                  Ask a Super Admin if you need access.
+                </p>
+                <Link
+                  href={roleConfig.defaultHref}
+                  className="mt-5 inline-flex items-center justify-center rounded-full bg-[#414c3c] px-6 py-2.5 text-[12.5px] font-medium text-white transition hover:bg-[#353f31]"
+                >
+                  Go to {roleConfig.defaultLabel}
+                </Link>
+              </div>
+            </div>
+          )}
+        </main>
+        <AdminToastContainer />
       </div>
     </div>
   );

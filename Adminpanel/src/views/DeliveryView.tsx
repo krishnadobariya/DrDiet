@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type DeliveryStatus = "Ready" | "Dispatched" | "Failed" | "Delivered";
 
@@ -192,6 +194,10 @@ export function DeliveryView() {
       ),
     );
     setSelectedId(group.id);
+    showAdminToast(
+      "Booking request sent",
+      "Waiting for the delivery partner to confirm.",
+    );
     setToast(`Booked ${group.id} (${group.customer}) with sample ref ${newRef}.`);
   };
 
@@ -233,12 +239,25 @@ export function DeliveryView() {
     );
     setShowManualModal(false);
     setModalError(null);
+    showAdminToast(
+      "Delivery recorded",
+      "Saved as a manual entry in the audit log.",
+    );
     setToast(`Recorded audited manual delivery for ${selected.id}.`);
     setCarrier("");
     setCarrierRef("");
     setManualReason("");
     setManualError(null);
   };
+
+  if (groups.length === 0) {
+    return (
+      <AdminEmptyState
+        title="No deliveries for this day"
+        description="Deliveries appear after orders are prepared."
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">
