@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type SlotType = "Breakfast" | "Lunch";
 
@@ -161,6 +162,15 @@ export function KitchenView() {
     );
     setToast(`Moved ${moved} "${mealName}" meals from In preparation to Ready.`);
   };
+
+  if (production.length === 0) {
+    return (
+      <AdminEmptyState
+        title="Nothing to cook for this day"
+        description="Totals appear once orders are confirmed."
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)]">

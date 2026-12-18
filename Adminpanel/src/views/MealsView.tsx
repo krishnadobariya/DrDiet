@@ -2,7 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type MealStatus = "Published" | "Draft" | "Archived";
 type DietType = "Veg" | "Egg" | "Vegan";
@@ -231,6 +234,7 @@ function mealStatusClass(status: MealStatus): string {
 }
 
 export function MealsView() {
+  const router = useRouter();
   const [meals, setMeals] = useState<MealItem[]>(INITIAL_MEALS);
   const [search, setSearch] = useState<string>("");
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
@@ -274,8 +278,24 @@ export function MealsView() {
     };
     setDraft(updated);
     setMeals((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+    if (nextStatus === "Archived") {
+      showAdminToast("Meal archived", "It is no longer offered for new selections.");
+    } else if (nextStatus === "Published") {
+      showAdminToast("Changes published", "Past orders are unchanged.");
+    }
     setToast(message);
   };
+
+  if (meals.length === 0) {
+    return (
+      <AdminEmptyState
+        title="No meals yet"
+        description="Add your first meal to start the menu."
+        actionLabel="+ Add meal"
+        onAction={() => router.push("/meals/new")}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">

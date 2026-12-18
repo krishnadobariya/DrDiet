@@ -3,6 +3,9 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
+import { FormModal } from "@/components/FormModal";
+import { showAdminToast } from "@/components/AdminToast";
 
 type TicketStatus = "Open" | "Waiting" | "Resolved";
 
@@ -206,6 +209,14 @@ export function SupportView() {
   const [draftText, setDraftText] = useState<string>("");
   const [toast, setToast] = useState<string | null>(null);
   const [confirmResolveOpen, setConfirmResolveOpen] = useState<boolean>(false);
+  const [showNewTicketModal, setShowNewTicketModal] = useState<boolean>(false);
+  const [ntCustomer, setNtCustomer] = useState("");
+  const [ntCategory, setNtCategory] = useState("");
+  const [ntPriority, setNtPriority] = useState<"Low" | "Medium" | "High">("Medium");
+  const [ntOrder, setNtOrder] = useState("");
+  const [ntAssignee, setNtAssignee] = useState("Priya Nair");
+  const [ntProblem, setNtProblem] = useState("");
+  const [ntError, setNtError] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     return {
@@ -261,6 +272,9 @@ export function SupportView() {
       ),
     );
     setDraftText("");
+    if (!isInternal) {
+      showAdminToast("Response sent", "It is added to the ticket history.");
+    }
     setToast(isInternal ? "Saved internal note." : `Reply sent to ${selected.customerName}.`);
   };
 
@@ -277,36 +291,56 @@ export function SupportView() {
           : t,
       ),
     );
+    showAdminToast("Ticket marked resolved", "Its history is kept.");
     setToast(`Marked ${selected.id} resolved.`);
   };
 
   const handleNewTicket = () => {
+    setNtError(null);
+    setShowNewTicketModal(true);
+  };
+
+  const handleCreateTicketSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ntCustomer.trim() || !ntCategory || !ntProblem.trim()) {
+      setNtError("Please fill in customer, category, and what happened.");
+      return;
+    }
     const newId = `T-${319 + tickets.length}`;
     const created: SupportTicket = {
       id: newId,
-      subject: "New customer inquiry",
-      customerName: "Ashish Sharma",
-      category: "Delivery",
+      subject: ntProblem.trim().slice(0, 48),
+      customerName: ntCustomer.trim(),
+      category: ntCategory,
       createdAt: "Just now",
       status: "Open",
-      assignedTo: "Priya Nair",
-      priority: "Medium",
-      linkedOrder: "O-27102",
+      assignedTo: ntAssignee,
+      priority: ntPriority,
+      linkedOrder: ntOrder.trim() || "O-27102",
       orderStatus: "Prepared",
       plan: "Monthly",
       messages: [
         {
           id: `m-${Date.now()}`,
-          senderType: "internal",
-          header: "Internal note · not sent to customer",
-          body: "Ticket opened by admin.",
+          senderType: "customer",
+          header: `${ntCustomer.trim()} · Just now`,
+          body: ntProblem.trim(),
         },
       ],
-      history: [{ time: "Just now", text: "Ticket created by Priya Nair" }],
+      history: [{ time: "Just now", text: `Ticket created by ${ntAssignee}` }],
     };
     setTickets((prev) => [created, ...prev]);
     setStatusFilter("Open");
     setSelectedId(created.id);
+    setNtCustomer("");
+    setNtCategory("");
+    setNtPriority("Medium");
+    setNtOrder("");
+    setNtAssignee("Priya Nair");
+    setNtProblem("");
+    setNtError(null);
+    setShowNewTicketModal(false);
+    showAdminToast("Ticket created", "It is now in the open list.");
     setToast(`Created ticket ${created.id}.`);
   };
 
@@ -338,6 +372,14 @@ export function SupportView() {
         </div>
       ) : null}
 
+      {counts.Open === 0 && statusFilter === "Open" && !search.trim() ? (
+        <AdminEmptyState
+          title="No open tickets"
+          description={"New requests from customers appear here.\nYou can also create one for a caller."}
+          actionLabel="+ New ticket"
+          onAction={handleNewTicket}
+        />
+      ) : (
       <div className="grid flex-1 grid-cols-1 gap-3.5 lg:grid-cols-[310px_1fr_300px] xl:grid-cols-[330px_1fr_320px]">
         {/* Column 1: Ticket Queue */}
         <section
@@ -678,6 +720,7 @@ export function SupportView() {
           ) : null}
         </aside>
       </div>
+      )}
 
       {/* Popup - Resolve ticket */}
       <ConfirmModal
@@ -697,6 +740,117 @@ export function SupportView() {
           setConfirmResolveOpen(false);
         }}
       />
+
+      {/* Popup - New ticket */}
+      <FormModal
+        open={showNewTicketModal}
+        title="New support ticket"
+        cancelLabel="Cancel"
+        submitLabel="Create ticket"
+        onCancel={() => {
+          setShowNewTicketModal(false);
+          setNtError(null);
+        }}
+        onSubmit={handleCreateTicketSubmit}
+      >
+        <div>
+          <label htmlFor="nt-customer" className="block text-[11px] text-[#7b7b7b]">
+            Customer *
+          </label>
+          <input
+            id="nt-customer"
+            type="text"
+            value={ntCustomer}
+            onChange={(e) => setNtCustomer(e.target.value)}
+            placeholder="Search by name or phone"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="nt-cat" className="block text-[11px] text-[#7b7b7b]">
+              Category *
+            </label>
+            <select
+              id="nt-cat"
+              value={ntCategory}
+              onChange={(e) => setNtCategory(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="">Choose</option>
+              <option value="Delivery">Delivery</option>
+              <option value="Payment">Payment</option>
+              <option value="Account">Account</option>
+              <option value="Meals">Meals</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="nt-prio" className="block text-[11px] text-[#7b7b7b]">
+              Priority *
+            </label>
+            <select
+              id="nt-prio"
+              value={ntPriority}
+              onChange={(e) =>
+                setNtPriority(e.target.value as "Low" | "Medium" | "High")
+              }
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="Medium">Normal</option>
+              <option value="High">High</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="nt-order" className="block text-[11px] text-[#7b7b7b]">
+              Linked order
+            </label>
+            <input
+              id="nt-order"
+              type="text"
+              value={ntOrder}
+              onChange={(e) => setNtOrder(e.target.value)}
+              placeholder="Search order number"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="nt-assign" className="block text-[11px] text-[#7b7b7b]">
+              Assign to
+            </label>
+            <select
+              id="nt-assign"
+              value={ntAssignee}
+              onChange={(e) => setNtAssignee(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="Priya Nair">Me</option>
+              <option value="Support Team">Support Team</option>
+              <option value="Unassigned">Unassigned</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="nt-problem" className="block text-[11px] text-[#7b7b7b]">
+            What happened? *
+          </label>
+          <input
+            id="nt-problem"
+            type="text"
+            value={ntProblem}
+            onChange={(e) => setNtProblem(e.target.value)}
+            placeholder="Describe the problem"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+
+        {ntError ? <p className="text-[11px] font-medium text-[#dc2626]">{ntError}</p> : null}
+      </FormModal>
     </div>
   );
 }

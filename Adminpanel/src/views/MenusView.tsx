@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 interface SlotMeal {
   name: string;
@@ -144,21 +146,94 @@ export function MenusView() {
   const [showUnavailModal, setShowUnavailModal] = useState<boolean>(false);
   const [showCloseDayModal, setShowCloseDayModal] = useState<boolean>(false);
   const [closeModalError, setCloseModalError] = useState<string | null>(null);
+  const [addMealTarget, setAddMealTarget] = useState<{
+    dayIdx: number;
+    slot: "breakfast" | "lunch";
+  } | null>(null);
+  const [mealSearchQuery, setMealSearchQuery] = useState("");
+  const [selectedNewMeals, setSelectedNewMeals] = useState<string[]>(["Masala Omelette"]);
+  const [newMealDailyLimit, setNewMealDailyLimit] = useState("40");
 
   const currentDay = days[selectedDayIdx] ?? days[0]!;
 
   const handleAddMealToSlot = (dayIndex: number, slot: "breakfast" | "lunch") => {
-    const fallbackMeal: SlotMeal =
-      slot === "breakfast"
-        ? { name: "Moong Dal Chilla", diet: "Veg", allergen: "None", limit: 30, areas: "All 4" }
-        : { name: "Chickpea Bowl", diet: "Vegan", allergen: "Sesame", limit: 30, areas: "All 4" };
+    setMealSearchQuery("");
+    setSelectedNewMeals(["Masala Omelette"]);
+    setNewMealDailyLimit("40");
+    setAddMealTarget({ dayIdx: dayIndex, slot });
+  };
 
+  const PUBLISHED_MEAL_CATALOG: Array<{
+    name: string;
+    diet: "Veg" | "Egg" | "Vegan";
+    allergen: string;
+    sub: string;
+    offeredOnThu: boolean;
+  }> = [
+    {
+      name: "Paneer Biryani",
+      diet: "Veg",
+      allergen: "Dairy",
+      sub: "Veg · Dairy · not offered on Thursdays",
+      offeredOnThu: false,
+    },
+    {
+      name: "Masala Omelette",
+      diet: "Egg",
+      allergen: "Egg allergen",
+      sub: "Egg · Egg allergen",
+      offeredOnThu: true,
+    },
+    {
+      name: "Egg Bhurji Wrap",
+      diet: "Egg",
+      allergen: "Egg",
+      sub: "Egg · not offered on Thursdays",
+      offeredOnThu: false,
+    },
+    {
+      name: "Paneer Tikka Salad",
+      diet: "Veg",
+      allergen: "Dairy",
+      sub: "Already on this day",
+      offeredOnThu: true,
+    },
+    {
+      name: "Egg Burrito Bowl",
+      diet: "Egg",
+      allergen: "Egg",
+      sub: "Already on this day",
+      offeredOnThu: true,
+    },
+  ];
+
+  const executeAddMealsToDay = () => {
+    if (!addMealTarget || selectedNewMeals.length === 0) return;
+    const limitNum = Number.parseInt(newMealDailyLimit, 10) || 40;
+    const mealsToAdd: SlotMeal[] = selectedNewMeals.map((name) => {
+      const meta = PUBLISHED_MEAL_CATALOG.find((m) => m.name === name);
+      return {
+        name,
+        diet: meta?.diet ?? "Veg",
+        allergen: meta?.allergen ?? "None",
+        limit: limitNum,
+        areas: "All 4",
+      };
+    });
     setDays((prev) =>
       prev.map((d, idx) =>
-        idx === dayIndex ? { ...d, [slot]: [...d[slot], fallbackMeal] } : d,
+        idx === addMealTarget.dayIdx
+          ? { ...d, [addMealTarget.slot]: [...d[addMealTarget.slot], ...mealsToAdd] }
+          : d,
       ),
     );
-    setToast(`Added ${fallbackMeal.name} to ${days[dayIndex]?.dayLabel ?? ""} (${slot}).`);
+    showAdminToast("Meal added", "Save the day to keep the change.");
+    setToast(
+      `Added ${mealsToAdd.length} ${mealsToAdd.length === 1 ? "meal" : "meals"} to ${
+        days[addMealTarget.dayIdx]?.fullDate ?? ""
+      } (${addMealTarget.slot}).`,
+    );
+    setAddMealTarget(null);
   };
 
   const handleRemoveMeal = (dayIndex: number, slot: "breakfast" | "lunch", mealIdx: number) => {
@@ -248,8 +323,25 @@ export function MenusView() {
     });
     setUnavailReason("");
     setShowUnavailModal(false);
+    showAdminToast("Marked unavailable", "Customers are not offered it on that date.");
     setToast(`Marked ${unavailMeal} unavailable for ${unavailDate}.`);
   };
+
+  const totalWeekMeals = days.reduce(
+    (sum, d) => sum + d.breakfast.length + d.lunch.length,
+    0,
+  );
+
+  if (totalWeekMeals === 0 && !addMealTarget) {
+    return (
+      <AdminEmptyState
+        title="No menu for this week"
+        description="Add meals to each day, then publish the week."
+        actionLabel="+ Add meal"
+        onAction={() => handleAddMealToSlot(selectedDayIdx, "lunch")}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)] lg:justify-between">
@@ -1103,10 +1195,131 @@ export function MenusView() {
           }
           setShowCloseDayModal(false);
           setCloseModalError(null);
+          showAdminToast("Day marked closed", "No meals are offered on this day.");
           setToast(`Marked ${currentDay.dayLabel} closed (${closeReason.trim()}).`);
           setCloseReason("");
         }}
       />
+
+      {/* Popup - Add meal to day */}
+      {addMealTarget ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-meal-day-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAddMealTarget(null);
+          }}
+        >
+          <div className="w-full max-w-[480px] rounded-[20px] bg-white p-6 shadow-2xl">
+            <h2 id="add-meal-day-title" className="text-[16px] font-semibold text-[#1a1818]">
+              Add a meal to {days[addMealTarget.dayIdx]?.fullDate ?? ""}
+            </h2>
+            <p className="mt-1 text-[11px] text-[#7b7b7b]">
+              Meal time:{" "}
+              {addMealTarget.slot === "lunch" ? "Lunch" : "Breakfast"}
+            </p>
+
+            <input
+              type="search"
+              aria-label="Search published meals"
+              value={mealSearchQuery}
+              onChange={(e) => setMealSearchQuery(e.target.value)}
+              placeholder="Search published meals"
+              className="mt-2 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+
+            <div className="mt-3 space-y-2">
+              {PUBLISHED_MEAL_CATALOG.filter((m) =>
+                m.name.toLowerCase().includes(mealSearchQuery.trim().toLowerCase()),
+              ).map((m) => {
+                const targetDay = days[addMealTarget.dayIdx];
+                const alreadyOnDay = Boolean(
+                  targetDay?.[addMealTarget.slot].some((x) => x.name === m.name),
+                );
+                const disabled =
+                  alreadyOnDay ||
+                  (targetDay?.dayLabel.startsWith("Thu") && !m.offeredOnThu);
+                const checked = selectedNewMeals.includes(m.name);
+
+                return (
+                  <button
+                    key={m.name}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() =>
+                      setSelectedNewMeals((prev) =>
+                        prev.includes(m.name)
+                          ? prev.filter((x) => x !== m.name)
+                          : [...prev, m.name],
+                      )
+                    }
+                    className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
+                      checked
+                        ? "border-[#414c3c] bg-[#f4f6f0]"
+                        : disabled
+                          ? "cursor-not-allowed border-[#ebe0c9]/70 bg-[#fcfaf5] opacity-60"
+                          : "border-[#ebe0c9] bg-white hover:bg-[#f8f4ec]"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
+                        checked
+                          ? "border-[#414c3c] bg-[#414c3c] text-white"
+                          : "border-[#d6cfc0] bg-white"
+                      }`}
+                    >
+                      {checked ? "✓" : ""}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-medium text-[#1a1818]">{m.name}</p>
+                      <p className="text-[10.5px] text-[#7b7b7b]">
+                        {alreadyOnDay ? "Already on this day" : m.sub}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+              <div className="w-40">
+                <label htmlFor="am-day-limit" className="block text-[11px] text-[#7b7b7b]">
+                  Daily limit for this day
+                </label>
+                <input
+                  id="am-day-limit"
+                  type="text"
+                  inputMode="numeric"
+                  value={newMealDailyLimit}
+                  onChange={(e) => setNewMealDailyLimit(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-1.5 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAddMealTarget(null)}
+                  className="rounded-full border border-[#414c3c]/60 bg-white px-5 py-2 text-[12px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedNewMeals.length === 0}
+                  onClick={executeAddMealsToDay}
+                  className="rounded-full bg-[#414c3c] px-5 py-2 text-[12px] font-medium text-white transition hover:bg-[#343d30] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Add {selectedNewMeals.length}{" "}
+                  {selectedNewMeals.length === 1 ? "meal" : "meals"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

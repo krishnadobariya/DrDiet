@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { FormModal } from "@/components/FormModal";
+import { showAdminToast } from "@/components/AdminToast";
 
 interface DeliveryArea {
   area: string;
@@ -48,6 +50,19 @@ export function OutletsView() {
   const [reason, setReason] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [showAddOutletModal, setShowAddOutletModal] = useState(false);
+  const [newOutletName, setNewOutletName] = useState("");
+  const [newOutletAddress, setNewOutletAddress] = useState("");
+  const [newOutletPhone, setNewOutletPhone] = useState("");
+  const [newOutletLunch, setNewOutletLunch] = useState("");
+  const [newOutletPins, setNewOutletPins] = useState("");
+  const [outletModalError, setOutletModalError] = useState<string | null>(null);
+
+  const [showAddPinModal, setShowAddPinModal] = useState(false);
+  const [newPinCode, setNewPinCode] = useState("");
+  const [newPinArea, setNewPinArea] = useState("");
+  const [newPinOutlet, setNewPinOutlet] = useState("HSR Layout");
+  const [pinModalError, setPinModalError] = useState<string | null>(null);
 
   const handleSelect = (item: OutletItem) => {
     setSelectedId(item.id);
@@ -57,25 +72,81 @@ export function OutletsView() {
   };
 
   const handleAddOutlet = () => {
+    setOutletModalError(null);
+    setShowAddOutletModal(true);
+  };
+
+  const handleAddOutletSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (
+      !newOutletName.trim() ||
+      !newOutletAddress.trim() ||
+      !newOutletPhone.trim() ||
+      !newOutletLunch.trim() ||
+      !newOutletPins.trim()
+    ) {
+      setOutletModalError("Please fill in all required outlet fields.");
+      return;
+    }
     const newId = `OUT-${outlets.length + 1}`;
+    const parsedAreas: DeliveryArea[] = newOutletPins
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((pincode) => ({ area: newOutletName.trim(), pincode }));
+
     const created: OutletItem = {
       id: newId,
-      name: "Indiranagar Kitchen",
-      phone: "",
-      address: "",
+      name: newOutletName.trim(),
+      phone: newOutletPhone.trim(),
+      address: newOutletAddress.trim(),
       breakfastDispatch: "",
-      lunchDispatch: "11:30 AM",
+      lunchDispatch: newOutletLunch.trim(),
       deliveryDays: "Monday to Friday",
       dailyCapacity: "",
-      areas: [{ area: "Indiranagar", pincode: "560038" }],
-      active: true,
+      areas: parsedAreas.length > 0 ? parsedAreas : [{ area: newOutletName.trim(), pincode: "560102" }],
+      active: false,
     };
     setOutlets((prev) => [...prev, created]);
     setSelectedId(created.id);
     setDraft(created);
     setReason("");
     setErrorMsg(null);
-    setToast(`Created draft outlet "${created.name}".`);
+    setNewOutletName("");
+    setNewOutletAddress("");
+    setNewOutletPhone("");
+    setNewOutletLunch("");
+    setNewOutletPins("");
+    setOutletModalError(null);
+    setShowAddOutletModal(false);
+    showAdminToast("Outlet added", "It stays off until setup is complete.");
+    setToast(`Added outlet "${created.name}".`);
+  };
+
+  const handleAddPinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(newPinCode.trim()) || !newPinArea.trim()) {
+      setPinModalError("Please enter a 6-digit PIN code and area name.");
+      return;
+    }
+    const entry: DeliveryArea = {
+      area: newPinArea.trim(),
+      pincode: newPinCode.trim(),
+    };
+    setDraft((prev) => ({ ...prev, areas: [...prev.areas, entry] }));
+    setOutlets((prev) =>
+      prev.map((o) =>
+        o.name === newPinOutlet || o.id === selectedId
+          ? { ...o, areas: [...o.areas, entry] }
+          : o,
+      ),
+    );
+    showAdminToast("PIN code added", "Customers there can now order.");
+    setToast(`Added PIN code ${entry.pincode} (${entry.area}) to ${newPinOutlet}.`);
+    setNewPinCode("");
+    setNewPinArea("");
+    setPinModalError(null);
+    setShowAddPinModal(false);
   };
 
   const handleRemoveArea = (pincode: string) => {
@@ -287,7 +358,20 @@ export function OutletsView() {
 
             {/* Delivery areas */}
             <div>
-              <h3 className="text-[13px] font-semibold text-[#1a1818]">Delivery areas</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[13px] font-semibold text-[#1a1818]">Delivery areas</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewPinOutlet(draft.name);
+                    setPinModalError(null);
+                    setShowAddPinModal(true);
+                  }}
+                  className="text-[11.5px] font-medium text-[#1a1818] hover:underline"
+                >
+                  + Add PIN code
+                </button>
+              </div>
               <div className="mt-1.5 divide-y divide-[#ebe0c9]/70 text-[12.5px]">
                 {draft.areas.map((a) => (
                   <div key={a.pincode} className="grid grid-cols-[1fr_100px_70px] items-center py-2">
@@ -345,6 +429,157 @@ export function OutletsView() {
           </div>
         </section>
       </div>
+
+      {/* Popup - Add outlet */}
+      <FormModal
+        open={showAddOutletModal}
+        title="Add an outlet"
+        cancelLabel="Cancel"
+        submitLabel="Add outlet"
+        onCancel={() => {
+          setShowAddOutletModal(false);
+          setOutletModalError(null);
+        }}
+        onSubmit={handleAddOutletSubmit}
+      >
+        <div>
+          <label htmlFor="ao-name" className="block text-[11px] text-[#7b7b7b]">
+            Outlet name *
+          </label>
+          <input
+            id="ao-name"
+            type="text"
+            value={newOutletName}
+            onChange={(e) => setNewOutletName(e.target.value)}
+            placeholder="Outlet name"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label htmlFor="ao-addr" className="block text-[11px] text-[#7b7b7b]">
+            Address *
+          </label>
+          <input
+            id="ao-addr"
+            type="text"
+            value={newOutletAddress}
+            onChange={(e) => setNewOutletAddress(e.target.value)}
+            placeholder="Kitchen address"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="ao-phone" className="block text-[11px] text-[#7b7b7b]">
+              Contact phone *
+            </label>
+            <input
+              id="ao-phone"
+              type="text"
+              value={newOutletPhone}
+              onChange={(e) => setNewOutletPhone(e.target.value)}
+              placeholder="Phone number"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="ao-lunch" className="block text-[11px] text-[#7b7b7b]">
+              Lunch dispatch *
+            </label>
+            <input
+              id="ao-lunch"
+              type="text"
+              value={newOutletLunch}
+              onChange={(e) => setNewOutletLunch(e.target.value)}
+              placeholder="Select a time"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="ao-pins" className="block text-[11px] text-[#7b7b7b]">
+            Delivery PIN codes *
+          </label>
+          <input
+            id="ao-pins"
+            type="text"
+            value={newOutletPins}
+            onChange={(e) => setNewOutletPins(e.target.value)}
+            placeholder="For example, 560102"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+        <p className="text-[11px] text-[#8d887e]">
+          A new outlet stays off until its menu and price bands are set.
+        </p>
+        {outletModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{outletModalError}</p>
+        ) : null}
+      </FormModal>
+
+      {/* Popup - Add PIN code */}
+      <FormModal
+        open={showAddPinModal}
+        title="Add a delivery PIN code"
+        cancelLabel="Cancel"
+        submitLabel="Add PIN code"
+        onCancel={() => {
+          setShowAddPinModal(false);
+          setPinModalError(null);
+        }}
+        onSubmit={handleAddPinSubmit}
+      >
+        <div>
+          <label htmlFor="ap-pin" className="block text-[11px] text-[#7b7b7b]">
+            PIN code *
+          </label>
+          <input
+            id="ap-pin"
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            value={newPinCode}
+            onChange={(e) => setNewPinCode(e.target.value)}
+            placeholder="6 digits"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="ap-area" className="block text-[11px] text-[#7b7b7b]">
+              Area name *
+            </label>
+            <input
+              id="ap-area"
+              type="text"
+              value={newPinArea}
+              onChange={(e) => setNewPinArea(e.target.value)}
+              placeholder="Area"
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="ap-outlet" className="block text-[11px] text-[#7b7b7b]">
+              Outlet *
+            </label>
+            <select
+              id="ap-outlet"
+              value={newPinOutlet}
+              onChange={(e) => setNewPinOutlet(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              {outlets.map((o) => (
+                <option key={o.id} value={o.name}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {pinModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{pinModalError}</p>
+        ) : null}
+      </FormModal>
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { FormModal } from "@/components/FormModal";
+import { showAdminToast } from "@/components/AdminToast";
 
 interface RoleRow {
   area: string;
@@ -178,6 +180,12 @@ export function SettingsView() {
   const [auditSearch, setAuditSearch] = useState<string>("");
   const [auditLog, setAuditLog] = useState<AuditEntry[]>(INITIAL_AUDIT_LOG);
   const [templates, setTemplates] = useState<NotificationTemplate[]>(INITIAL_TEMPLATES);
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [userFullName, setUserFullName] = useState("");
+  const [userEmail, setUserEmail] = useState("");
+  const [userRole, setUserRole] = useState("");
+  const [userOutlet, setUserOutlet] = useState("HSR Layout");
+  const [userModalError, setUserModalError] = useState<string | null>(null);
 
   // Business rules state
   const [cutoff, setCutoff] = useState("6 hours before dispatch");
@@ -228,6 +236,7 @@ export function SettingsView() {
     setModalError(null);
     setRuleReason("");
     setRuleError(null);
+    showAdminToast("Business rules saved", "They apply to changes made from now on.");
     setToast("Business rules saved and recorded in the audit log.");
   };
 
@@ -268,7 +277,10 @@ export function SettingsView() {
             </div>
             <button
               type="button"
-              onClick={() => setToast("Staff role invitations require Super Admin approval.")}
+              onClick={() => {
+                setUserModalError(null);
+                setShowAddUserModal(true);
+              }}
               className="rounded-full border border-[#414c3c]/60 bg-white px-3.5 py-1 text-[11px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
             >
               + Add user
@@ -594,6 +606,118 @@ export function SettingsView() {
         }}
         onConfirm={executeSaveRules}
       />
+
+      {/* Popup - Add user */}
+      <FormModal
+        open={showAddUserModal}
+        title="Add a team member"
+        cancelLabel="Cancel"
+        submitLabel="Send invite"
+        onCancel={() => {
+          setShowAddUserModal(false);
+          setUserModalError(null);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!userFullName.trim() || !userEmail.trim() || !userRole) {
+            setUserModalError("Please fill in full name, work email, and role.");
+            return;
+          }
+          setAuditLog((prev) => [
+            {
+              id: `AU-${prev.length + 1}`,
+              when: "Just now",
+              who: "Priya Nair",
+              action: `Invited ${userFullName.trim()} (${userRole})`,
+              reason: `Outlet: ${userOutlet}`,
+            },
+            ...prev,
+          ]);
+          showAdminToast(
+            "Invite sent",
+            "They set their own password from the email.",
+          );
+          setToast(`Invite sent to ${userFullName.trim()} (${userRole}).`);
+          setUserFullName("");
+          setUserEmail("");
+          setUserRole("");
+          setUserModalError(null);
+          setShowAddUserModal(false);
+        }}
+      >
+        <div>
+          <label htmlFor="add-user-name" className="block text-[11px] text-[#7b7b7b]">
+            Full name *
+          </label>
+          <input
+            id="add-user-name"
+            type="text"
+            value={userFullName}
+            onChange={(e) => setUserFullName(e.target.value)}
+            placeholder="Name"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="add-user-email" className="block text-[11px] text-[#7b7b7b]">
+            Work email *
+          </label>
+          <input
+            id="add-user-email"
+            type="email"
+            value={userEmail}
+            onChange={(e) => setUserEmail(e.target.value)}
+            placeholder="name@company.com"
+            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="add-user-role" className="block text-[11px] text-[#7b7b7b]">
+              Role *
+            </label>
+            <select
+              id="add-user-role"
+              value={userRole}
+              onChange={(e) => setUserRole(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="">Choose a role</option>
+              <option value="Support">Support</option>
+              <option value="Kitchen">Kitchen</option>
+              <option value="Delivery">Delivery</option>
+              <option value="Finance">Finance</option>
+              <option value="Business Admin">Business Admin</option>
+              <option value="Super Admin">Super Admin</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="add-user-outlet" className="block text-[11px] text-[#7b7b7b]">
+              Outlet *
+            </label>
+            <select
+              id="add-user-outlet"
+              value={userOutlet}
+              onChange={(e) => setUserOutlet(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+            >
+              <option value="HSR Layout">HSR Layout</option>
+              <option value="Indiranagar">Indiranagar</option>
+              <option value="Koramangala">Koramangala</option>
+            </select>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-[#8d887e]">
+          The role decides which screens they can open.
+        </p>
+
+        {userModalError ? (
+          <p className="text-[11px] font-medium text-[#dc2626]">{userModalError}</p>
+        ) : null}
+      </FormModal>
     </div>
   );
 }

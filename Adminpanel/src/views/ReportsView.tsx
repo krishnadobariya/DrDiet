@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type PeriodKey = "This month" | "Last 7 days" | "Custom";
 
@@ -103,6 +105,37 @@ export function ReportsView() {
   const [period, setPeriod] = useState<PeriodKey>("This month");
   const [toast, setToast] = useState<string | null>(null);
   const [showDefinitions, setShowDefinitions] = useState<boolean>(false);
+  const [showCustomDates, setShowCustomDates] = useState<boolean>(false);
+  const [rangeStart, setRangeStart] = useState<number>(1);
+  const [rangeEnd, setRangeEnd] = useState<number>(27);
+  const [selectingEnd, setSelectingEnd] = useState<boolean>(false);
+
+  const handleDayClick = (day: number) => {
+    if (!selectingEnd) {
+      setRangeStart(day);
+      setRangeEnd(day);
+      setSelectingEnd(true);
+    } else {
+      if (day < rangeStart) {
+        setRangeEnd(rangeStart);
+        setRangeStart(day);
+      } else {
+        setRangeEnd(day);
+      }
+      setSelectingEnd(false);
+    }
+  };
+
+  if (rangeEnd < rangeStart && !showCustomDates) {
+    return (
+      <AdminEmptyState
+        title="No data for these dates"
+        description="Choose a longer or different period."
+        actionLabel="Choose dates"
+        onAction={() => setShowCustomDates(true)}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)]">
@@ -115,7 +148,10 @@ export function ReportsView() {
               <button
                 key={tab}
                 type="button"
-                onClick={() => setPeriod(tab)}
+                onClick={() => {
+                  setPeriod(tab);
+                  if (tab === "Custom") setShowCustomDates(true);
+                }}
                 className={`rounded-full px-4 py-1.5 text-[11.5px] font-medium transition ${
                   active
                     ? "bg-[#414c3c] text-white"
@@ -131,14 +167,20 @@ export function ReportsView() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setToast(`Exported CSV report for ${period} (HSR Layout).`)}
+            onClick={() => {
+              showAdminToast("Export started", "The file downloads when it is ready.");
+              setToast(`Exported CSV report for ${period} (HSR Layout).`);
+            }}
             className="rounded-full border border-[#414c3c]/60 bg-white px-4 py-1.5 text-[11.5px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
           >
             Export CSV
           </button>
           <button
             type="button"
-            onClick={() => setToast(`Exported PDF report for ${period} (HSR Layout).`)}
+            onClick={() => {
+              showAdminToast("Export started", "The file downloads when it is ready.");
+              setToast(`Exported PDF report for ${period} (HSR Layout).`);
+            }}
             className="rounded-full border border-[#414c3c]/60 bg-white px-4 py-1.5 text-[11.5px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
           >
             Export PDF
@@ -219,34 +261,169 @@ export function ReportsView() {
         </section>
       </div>
 
-      {/* Metric Definitions Modal */}
+      {/* Popup - Custom date range */}
+      {showCustomDates ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="custom-dates-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCustomDates(false);
+          }}
+        >
+          <div className="w-full max-w-[360px] rounded-[20px] bg-white p-6 shadow-2xl">
+            <h3 id="custom-dates-title" className="text-[16px] font-semibold text-[#1a1818]">
+              Choose dates
+            </h3>
+
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div>
+                <span className="block text-[10.5px] text-[#7b7b7b]">From</span>
+                <div className="mt-1 rounded-xl border border-[#d6cfc0] px-3 py-1.5 text-[12px] text-[#1a1818]">
+                  {rangeStart} Jan 2027
+                </div>
+              </div>
+              <div>
+                <span className="block text-[10.5px] text-[#7b7b7b]">To</span>
+                <div className="mt-1 rounded-xl border border-[#d6cfc0] px-3 py-1.5 text-[12px] text-[#1a1818]">
+                  {rangeEnd} Jan 2027
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between px-1 text-[12.5px] font-medium text-[#1a1818]">
+              <span className="text-[#7b7b7b]">‹</span>
+              <span>January 2027</span>
+              <span className="text-[#7b7b7b]">›</span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10.5px] text-[#7b7b7b]">
+              {(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const).map((d) => (
+                <div key={d} className="py-1">
+                  {d}
+                </div>
+              ))}
+              {/* Jan 1, 2027 is Friday => 4 empty cells (Mo-Th) */}
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={`empty-${i}`} />
+              ))}
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
+                const isEdge = day === rangeStart || day === rangeEnd;
+                const isInRange = day > rangeStart && day < rangeEnd;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => handleDayClick(day)}
+                    className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-[11px] transition ${
+                      isEdge
+                        ? "bg-[#414c3c] font-semibold text-white"
+                        : isInRange
+                          ? "bg-[#eff2eb] text-[#1a1818]"
+                          : "text-[#7b7b7b] hover:bg-[#f8f4ec]"
+                    }`}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowCustomDates(false)}
+                className="rounded-full border border-[#414c3c]/60 bg-white px-5 py-2 text-[12px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCustomDates(false);
+                  setToast(`Applied custom range: ${rangeStart} Jan 2027 – ${rangeEnd} Jan 2027.`);
+                }}
+                className="rounded-full bg-[#414c3c] px-6 py-2 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Popup - Metric definitions */}
       {showDefinitions ? (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDefinitions(false);
+          }}
         >
-          <div className="w-full max-w-md rounded-[18px] border border-[#ebe0c9] bg-white p-5 shadow-lg">
-            <h3 className="text-[16px] font-semibold text-[#1a1818]">Metric definitions</h3>
-            <ul className="mt-3 space-y-2 text-[12px] text-[#5a6554]">
-              <li>
-                <strong className="text-[#1a1818]">Collected payments:</strong> Gateway-verified
-                settlements including GST, excluding test and reversed transactions.
-              </li>
-              <li>
-                <strong className="text-[#1a1818]">Wallet credits:</strong> Tracked in the
-                append-only wallet ledger; never counted as revenue.
-              </li>
-              <li>
-                <strong className="text-[#1a1818]">Delivery completion:</strong> Confirmed
-                delivered orders divided by delivered plus failed orders.
-              </li>
-            </ul>
-            <div className="mt-4 flex justify-end">
+          <div className="w-full max-w-[820px] rounded-[20px] bg-white p-6 shadow-2xl">
+            <h3 className="text-[17px] font-semibold text-[#1a1818]">Metric definitions</h3>
+            <p className="mt-0.5 text-[11px] font-medium text-[#b45309]">
+              Draft wording. Source, statuses and refresh time need business approval.
+            </p>
+
+            <div className="mt-3 max-h-[65vh] overflow-x-auto overflow-y-auto">
+              <table className="w-full min-w-[660px] text-left text-[11.5px]">
+                <thead>
+                  <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
+                    <th className="pb-2 font-medium">Measure</th>
+                    <th className="pb-2 font-medium">Formula</th>
+                    <th className="pb-2 font-medium">Counts</th>
+                    <th className="pb-2 font-medium">Source</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#ebe0c9]/60">
+                  {[
+                    ["Active subscriptions", "Status Active at period end", "Active only", "Subscriptions", false],
+                    ["Renewal rate", "Renewed ÷ eligible to renew", "Ended in period", "Subscriptions", false],
+                    ["Cancellation rate", "Cancelled ÷ active", "Approved cancellations", "Subscriptions", false],
+                    ["Churn", "Not defined", "Needs approval", "Not set", true],
+                    ["Collected payments", "Sum of verified payments", "Excludes failed and test", "Payment gateway", false],
+                    ["Wallet credit issued", "Sum of credit entries", "Not counted as revenue", "Wallet ledger", true],
+                    ["Trial to paid", "Trial buyers who bought a plan ÷ trial buyers", "Window not agreed", "Orders", false],
+                    ["Plan builder completion", "Valid plans ÷ builder starts", "All starts", "Product analytics", false],
+                    ["Payment success", "Successful ÷ eligible attempts", "Cancel rule not agreed", "Payment gateway", false],
+                    ["Delivery completion", "Delivered ÷ (delivered + failed)", "Dispatched orders", "Orders", false],
+                    ["Meal swap rate", "Changed before cut-off ÷ eligible", "Eligible meals", "Orders", false],
+                    ["Support resolution", "Average, created to resolved", "Resolved tickets", "Tickets", false],
+                  ].map(([measure, formula, counts, source, warn]) => (
+                    <tr key={String(measure)}>
+                      <td className="py-2 pr-3 font-medium text-[#1a1818]">{measure}</td>
+                      <td
+                        className={`py-2 pr-3 ${
+                          measure === "Churn" ? "text-[#b45309]" : "text-[#1a1818]"
+                        }`}
+                      >
+                        {formula}
+                      </td>
+                      <td className={`py-2 pr-3 ${warn ? "text-[#b45309]" : "text-[#1a1818]"}`}>
+                        {counts}
+                      </td>
+                      <td
+                        className={`py-2 ${
+                          measure === "Churn" ? "text-[#b45309]" : "text-[#1a1818]"
+                        }`}
+                      >
+                        {source}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-5 flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowDefinitions(false)}
-                className="rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white"
+                className="rounded-full bg-[#414c3c] px-8 py-2 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
               >
                 Close
               </button>

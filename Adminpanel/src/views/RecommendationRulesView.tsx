@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
 
 type GoalTab = "Weight Loss" | "Weight Gain" | "Muscle Gain" | "Maintenance";
 
@@ -541,6 +542,7 @@ export function RecommendationRulesView() {
         onCancel={() => setShowSaveModal(false)}
         onConfirm={() => {
           setShowSaveModal(false);
+          showAdminToast("Business rules saved", "They apply to changes made from now on.");
           setToast(`Saved recommendation rules for ${activeGoal} (recorded in audit log).`);
         }}
       />

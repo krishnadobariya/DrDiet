@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type SubscriptionStatus =
   | "Cancel requested"
@@ -437,6 +439,17 @@ export function SubscriptionsView() {
           : r,
       ),
     );
+    if (pendingAction === "pause") {
+      showAdminToast(
+        "Subscription paused",
+        "The change is recorded in the audit trail.",
+      );
+    } else if (pendingAction === "cancel") {
+      showAdminToast(
+        "Cancellation request created",
+        "It is now waiting for approval.",
+      );
+    }
     setPendingAction(null);
     setActionReason("");
     setActionError(null);
@@ -451,6 +464,15 @@ export function SubscriptionsView() {
     selected && selected.mealsTotal > 0
       ? Math.min(100, Math.round((selected.mealsUsed / selected.mealsTotal) * 100))
       : 0;
+
+  if (rows.length === 0) {
+    return (
+      <AdminEmptyState
+        title="No subscriptions yet"
+        description="Plans appear here after customers pay."
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">
@@ -593,7 +615,18 @@ export function SubscriptionsView() {
                         key={row.id}
                         onClick={() => {
                           setSelectedId(row.id);
-                          setPendingAction(null);
+                          if (pendingAction === "pause") {
+      showAdminToast(
+        "Subscription paused",
+        "The change is recorded in the audit trail.",
+      );
+    } else if (pendingAction === "cancel") {
+      showAdminToast(
+        "Cancellation request created",
+        "It is now waiting for approval.",
+      );
+    }
+    setPendingAction(null);
                           setActionError(null);
                         }}
                         className={`cursor-pointer transition ${
@@ -920,7 +953,18 @@ export function SubscriptionsView() {
         confirmLabel="Pause plan"
         variant="primary"
         onCancel={() => {
-          setPendingAction(null);
+          if (pendingAction === "pause") {
+      showAdminToast(
+        "Subscription paused",
+        "The change is recorded in the audit trail.",
+      );
+    } else if (pendingAction === "cancel") {
+      showAdminToast(
+        "Cancellation request created",
+        "It is now waiting for approval.",
+      );
+    }
+    setPendingAction(null);
           setActionError(null);
         }}
         onConfirm={confirmAction}
@@ -944,7 +988,18 @@ export function SubscriptionsView() {
         confirmLabel="Create request"
         variant="danger"
         onCancel={() => {
-          setPendingAction(null);
+          if (pendingAction === "pause") {
+      showAdminToast(
+        "Subscription paused",
+        "The change is recorded in the audit trail.",
+      );
+    } else if (pendingAction === "cancel") {
+      showAdminToast(
+        "Cancellation request created",
+        "It is now waiting for approval.",
+      );
+    }
+    setPendingAction(null);
           setActionError(null);
         }}
         onConfirm={confirmAction}

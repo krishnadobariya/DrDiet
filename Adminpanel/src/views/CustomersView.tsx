@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type CustomerStatus =
   | "Active"
@@ -366,6 +368,7 @@ export function CustomersView() {
     );
     setShowReactivateModal(false);
     setModalError(null);
+    showAdminToast("Account reactivated", `${selected.name} can sign in again.`);
     setToast(`Reactivated ${selected.name} (${reason.trim()}).`);
     setReason("");
     setErrorMsg(null);
@@ -382,10 +385,20 @@ export function CustomersView() {
     );
     setShowSuspendModal(false);
     setModalError(null);
+    showAdminToast("Account suspended", `${selected.name} can't sign in until it is restored.`);
     setToast(`Suspended ${selected.name} (${reason.trim()}).`);
     setReason("");
     setErrorMsg(null);
   };
+
+  if (customers.length === 0) {
+    return (
+      <AdminEmptyState
+        title="No customers yet"
+        description="Customers appear here after they sign up."
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3.5 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">

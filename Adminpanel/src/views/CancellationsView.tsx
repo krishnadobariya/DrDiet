@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
 
 type RequestStatus = "pending" | "approved" | "rejected";
 
@@ -288,6 +290,10 @@ export function CancellationsView() {
     );
 
     setConfirmModal(null);
+    showAdminToast(
+      "Cancellation approved",
+      `${formatInr(decidedCredit)} added to ${selectedRequest.customerName}'s wallet.`,
+    );
     setBannerMsg(
       `Approved ${selectedRequest.id} (${selectedRequest.customerName}) and credited ${formatInr(decidedCredit)} to wallet.`,
     );
@@ -331,6 +337,10 @@ export function CancellationsView() {
 
     setConfirmModal(null);
     setModalError(null);
+    showAdminToast(
+      "Request rejected",
+      "The plan stays active. The customer is told why.",
+    );
     setBannerMsg(
       `Rejected ${selectedRequest.id} (${selectedRequest.customerName}). Subscription remains active.`,
     );
@@ -342,6 +352,15 @@ export function CancellationsView() {
       resetDecisionForm(null);
     }
   };
+
+  if (requests.length === 0) {
+    return (
+      <AdminEmptyState
+        title="No requests waiting"
+        description="New cancellation requests appear here."
+      />
+    );
+  }
 
   return (
     <div className="space-y-2.5">

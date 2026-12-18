@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { showAdminToast } from "@/components/AdminToast";
 
 const ALLERGEN_OPTIONS = [
   "Dairy",
@@ -18,11 +19,22 @@ const RESTRICTION_OPTIONS = ["Jain friendly", "Vegan", "No onion or garlic"] as 
 const GOAL_OPTIONS = ["Weight Loss", "Weight Gain", "Muscle Gain", "Maintenance"] as const;
 const DAY_OPTIONS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
+const EXISTING_MEAL_NAMES = new Set([
+  "paneer tikka salad",
+  "paneer biryani",
+  "egg burrito bowl",
+  "egg bhurji wrap",
+  "masala omelette",
+  "stuffed paneer capsicum",
+  "paneer besan chilla",
+]);
+
 export function AddMealView() {
   // Identity
   const [mealName, setMealName] = useState("Paneer Besan Chilla");
   const [description, setDescription] = useState("Gram flour pancakes with mint chutney");
-  const [hasImage, setHasImage] = useState(false);
+  const [uploadState, setUploadState] = useState<"idle" | "uploading" | "uploaded">("uploading");
+  const [uploadProgress, setUploadProgress] = useState(60);
   const [category, setCategory] = useState("Breakfast");
   const [cuisine, setCuisine] = useState("North Indian");
   const [tags, setTags] = useState<string[]>(["High protein", "Paneer"]);
@@ -66,6 +78,17 @@ export function AddMealView() {
 
   const [toast, setToast] = useState<string | null>(null);
 
+  const isDuplicateName = EXISTING_MEAL_NAMES.has(mealName.trim().toLowerCase());
+  const nameError = !mealName.trim()
+    ? "Meal name is required"
+    : isDuplicateName
+      ? "This name is already used"
+      : null;
+  const hasImage = uploadState === "uploaded";
+  const nutritionSourceError = !nutritionSource.trim()
+    ? "Choose where these values came from."
+    : null;
+
   const toggleItem = (list: string[], setter: (v: string[]) => void, item: string) => {
     if (list.includes(item)) {
       setter(list.filter((x) => x !== item));
@@ -78,7 +101,7 @@ export function AddMealView() {
     return [
       {
         label: "Name, description, category and cuisine",
-        ok: Boolean(mealName.trim() && description.trim() && category && cuisine),
+        ok: Boolean(!nameError && mealName.trim() && description.trim() && category && cuisine),
       },
       { label: "At least one image", ok: hasImage },
       { label: "Ingredients and portion", ok: ingredients.length > 0 && Boolean(portion.trim()) },
@@ -91,6 +114,7 @@ export function AddMealView() {
       { label: "Meal time, days and outlet", ok: daysOffered.length > 0 && Boolean(outlet) },
     ];
   }, [
+    nameError,
     mealName,
     description,
     category,
@@ -112,6 +136,25 @@ export function AddMealView() {
   const remainingCount = checklist.filter((c) => !c.ok).length;
   const canPublish = remainingCount === 0;
 
+  const topIssues = useMemo(() => {
+    const issues: string[] = [];
+    if (nameError) issues.push("name");
+    if (uploadState === "uploading") issues.push("photo upload");
+    else if (!hasImage) issues.push("photo");
+    if (nutritionSourceError) issues.push("nutrition source");
+    return issues;
+  }, [nameError, uploadState, hasImage, nutritionSourceError]);
+
+  const issueBannerText = useMemo(() => {
+    if (topIssues.length === 0) return null;
+    if (topIssues.length === 1) {
+      return `1 thing to fix before publishing: ${topIssues[0]}.`;
+    }
+    const head = topIssues.slice(0, -1).join(", ");
+    const tail = topIssues[topIssues.length - 1];
+    return `${topIssues.length} things to fix before publishing: ${head} and ${tail}.`;
+  }, [topIssues]);
+
   return (
     <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)]">
       {/* Top Action Bar */}
@@ -123,10 +166,22 @@ export function AddMealView() {
           Back to catalogue
         </Link>
 
+        {issueBannerText ? (
+          <div
+            role="alert"
+            className="flex-1 rounded-full bg-[#fef2f2] px-4 py-1.5 text-center text-[11.5px] font-medium text-[#dc2626]"
+          >
+            {issueBannerText}
+          </div>
+        ) : null}
+
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setToast(`Saved "${mealName || "Untitled meal"}" as draft.`)}
+            onClick={() => {
+              showAdminToast("Draft saved", "Customers can't see it yet.");
+              setToast(`Saved "${mealName || "Untitled meal"}" as draft.`);
+            }}
             className="rounded-full border border-[#414c3c]/60 bg-white px-4.5 py-1.5 text-[12px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
           >
             Save draft
@@ -134,7 +189,10 @@ export function AddMealView() {
           <button
             type="button"
             disabled={!canPublish}
-            onClick={() => setToast(`Published "${mealName}" to the active catalogue.`)}
+            onClick={() => {
+              showAdminToast("Changes published", "Past orders are unchanged.");
+              setToast(`Published "${mealName}" to the active catalogue.`);
+            }}
             className={`rounded-full px-5 py-1.5 text-[12px] font-medium transition ${
               canPublish
                 ? "bg-[#414c3c] text-white hover:bg-[#343d30]"
@@ -172,15 +230,25 @@ export function AddMealView() {
 
             <div className="mt-2 space-y-2">
               <div>
-                <label htmlFor="am-name" className="block text-[10px] text-[#7b7b7b]">
-                  Meal name *
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="am-name" className="block text-[10px] text-[#7b7b7b]">
+                    Meal name *
+                  </label>
+                  {nameError ? (
+                    <span className="text-[10px] font-medium text-[#dc2626]">{nameError}</span>
+                  ) : null}
+                </div>
                 <input
                   id="am-name"
                   type="text"
                   value={mealName}
                   onChange={(e) => setMealName(e.target.value)}
-                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                  aria-invalid={Boolean(nameError)}
+                  className={`mt-0.5 w-full rounded-lg border px-2.5 py-1 text-[11.5px] text-[#1a1818] focus:outline-none ${
+                    nameError
+                      ? "border-[#dc2626] focus:border-[#dc2626]"
+                      : "border-[#d6cfc0] focus:border-[#414c3c]"
+                  }`}
                 />
               </div>
 
@@ -199,24 +267,56 @@ export function AddMealView() {
 
               <div>
                 <span className="block text-[10px] text-[#7b7b7b]">Images *</span>
-                <button
-                  type="button"
-                  onClick={() => setHasImage((v) => !v)}
-                  className={`mt-0.5 flex h-[86px] w-full flex-col items-center justify-center rounded-xl border border-dashed px-3 text-center transition ${
-                    hasImage
-                      ? "border-[#414c3c] bg-[#f1f5ef]"
-                      : "border-[#d6cfc0] bg-[#f8f6f0] hover:border-[#414c3c]/60"
-                  }`}
-                >
-                  <span className="text-[11.5px] font-medium text-[#1a1818]">
-                    {hasImage
-                      ? "Sample meal photo attached (click to remove)"
-                      : "Drop a photo here or choose a file"}
-                  </span>
-                  <span className="mt-0.5 text-[10px] text-[#8d887e]">
-                    JPG or PNG. Add alt text after upload.
-                  </span>
-                </button>
+                {uploadState === "uploading" ? (
+                  <div className="mt-0.5 flex h-[86px] w-full flex-col items-center justify-center rounded-xl border border-[#d6cfc0] bg-[#f4f1ea] px-4 text-center">
+                    <span className="text-[11.5px] font-medium text-[#1a1818]">
+                      Uploading photo... {uploadProgress}%
+                    </span>
+                    <div className="mt-2 h-1.5 w-full max-w-[200px] overflow-hidden rounded-full bg-[#e3dccb]">
+                      <div
+                        className="h-full rounded-full bg-[#414c3c] transition-all"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadState("idle");
+                        setUploadProgress(0);
+                      }}
+                      className="mt-2 text-[10.5px] font-medium text-[#1a1818] hover:underline"
+                    >
+                      Cancel upload
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (uploadState === "uploaded") {
+                        setUploadState("idle");
+                        setUploadProgress(0);
+                      } else {
+                        setUploadState("uploaded");
+                        setUploadProgress(100);
+                      }
+                    }}
+                    className={`mt-0.5 flex h-[86px] w-full flex-col items-center justify-center rounded-xl border border-dashed px-3 text-center transition ${
+                      hasImage
+                        ? "border-[#414c3c] bg-[#f1f5ef]"
+                        : "border-[#d6cfc0] bg-[#f8f6f0] hover:border-[#414c3c]/60"
+                    }`}
+                  >
+                    <span className="text-[11.5px] font-medium text-[#1a1818]">
+                      {hasImage
+                        ? "Sample meal photo attached (click to remove)"
+                        : "Drop a photo here or choose a file"}
+                    </span>
+                    <span className="mt-0.5 text-[10px] text-[#8d887e]">
+                      JPG or PNG. Add alt text after upload.
+                    </span>
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -454,13 +554,23 @@ export function AddMealView() {
                 id="am-src"
                 value={nutritionSource}
                 onChange={(e) => setNutritionSource(e.target.value)}
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1 text-[11.5px] text-[#5a6554] focus:border-[#414c3c] focus:outline-none"
+                aria-invalid={Boolean(nutritionSourceError)}
+                className={`mt-0.5 w-full rounded-lg border bg-white px-2.5 py-1 text-[11.5px] text-[#5a6554] focus:outline-none ${
+                  nutritionSourceError
+                    ? "border-[#dc2626] focus:border-[#dc2626]"
+                    : "border-[#d6cfc0] focus:border-[#414c3c]"
+                }`}
               >
                 <option value="">Choose: lab, supplier, calculated</option>
                 <option value="Lab tested">Lab tested</option>
                 <option value="Supplier verified">Supplier verified</option>
                 <option value="Calculated from ingredients">Calculated from ingredients</option>
               </select>
+              {nutritionSourceError ? (
+                <p className="mt-1 text-[10px] font-medium text-[#dc2626]">
+                  {nutritionSourceError}
+                </p>
+              ) : null}
             </div>
           </section>
 
