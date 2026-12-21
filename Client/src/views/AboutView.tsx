@@ -1,7 +1,34 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
+
+function useRevealOnScroll() {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+          }
+        });
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -40px 0px" }
+    );
+
+    const targets = root.querySelectorAll(".fade-up, .fade-in");
+    targets.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, []);
+
+  return ref;
+}
 
 const CORE_VALUES = [
   {
@@ -98,11 +125,13 @@ const PRESS = [
 ];
 
 export function AboutView() {
+  const containerRef = useRevealOnScroll();
+
   return (
-    <div className="overflow-x-hidden bg-[#f8f4ec] text-[#414c3c]">
+    <div ref={containerRef} className="overflow-x-hidden bg-[#f8f4ec] text-[#414c3c]">
       {/* 1. Hero Section */}
-      <section className="relative z-[1] bg-[#414c3c] text-center">
-        <div className="relative z-[1] mx-auto flex max-w-[1200px] flex-col items-center gap-2.5 px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-20">
+      <section className="relative z-[2] bg-[#414c3c] text-center">
+        <div className="relative z-[1] mx-auto flex max-w-[1200px] flex-col items-center gap-2.5 px-4 pt-10 pb-10 sm:px-6 sm:pt-14 sm:pb-16">
           <h1 className="font-display m-0 text-[2rem] leading-[1.38] font-normal text-[#f8f4ec] sm:text-[clamp(2.4rem,4.8vw,3.9rem)]">
             From a 10x8 Room to 17 Outlets
           </h1>
@@ -116,7 +145,7 @@ export function AboutView() {
           src="/brand_assets/about/hero-wave.svg"
           alt=""
           aria-hidden="true"
-          className="pointer-events-none relative z-[2] -mt-6 block h-[34px] w-full object-cover sm:mt-0 sm:h-auto"
+          className="pointer-events-none absolute -bottom-[18px] left-0 z-[2] block h-[34px] w-full object-cover sm:-bottom-[48px] sm:h-auto"
         />
       </section>
 
@@ -126,7 +155,7 @@ export function AboutView() {
         style={{ backgroundImage: "url(/brand_assets/about/mission-bg-texture.png)" }}
       >
         <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-7 px-4 pt-11 pb-0 sm:px-6 sm:py-16 lg:flex-row lg:gap-[60px] lg:py-20">
-          <div className="flex flex-1 flex-col gap-5 sm:gap-6 lg:max-w-[634px] lg:pl-3">
+          <div className="fade-up flex flex-1 flex-col gap-5 sm:gap-6 lg:max-w-[634px] lg:pl-3">
             <span className="self-start rounded-full border border-[#414c3c] px-3.5 py-1.5 text-[14px] text-[#414c3c]">
               Our Mission
             </span>
@@ -148,7 +177,7 @@ export function AboutView() {
             </div>
           </div>
 
-          <div className="relative -mb-[15%] aspect-square w-full max-w-[460px] flex-1 sm:mb-0 lg:h-[560px] lg:max-w-[560px]">
+          <div className="fade-up stagger-2 relative -mb-[15%] aspect-square w-full max-w-[460px] flex-1 sm:mb-0 lg:h-[560px] lg:max-w-[560px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/brand_assets/about/mission-composite.png"
@@ -167,10 +196,10 @@ export function AboutView() {
             Our Core Values
           </h2>
           <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {CORE_VALUES.map((val) => (
+            {CORE_VALUES.map((val, idx) => (
               <div
                 key={val.title}
-                className="flex flex-col items-center gap-[18px] rounded-[16px] bg-white p-6 text-center"
+                className={`fade-up stagger-${idx + 1} flex flex-col items-center gap-[18px] rounded-[16px] bg-white p-6 text-center`}
               >
                 <div className="flex h-[45px] w-[45px] shrink-0 items-center justify-center rounded-full bg-[#414c3c]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -204,7 +233,7 @@ export function AboutView() {
               return (
                 <div
                   key={item.year}
-                  className={`relative z-[2] mb-10 flex w-full flex-col items-start gap-5 pl-[50px] lg:mb-0 lg:items-center lg:gap-0 lg:pl-0 ${
+                  className={`fade-up stagger-${(idx % 4) + 1} relative z-[2] mb-10 flex w-full flex-col items-start gap-5 pl-[50px] lg:mb-0 lg:items-center lg:gap-0 lg:pl-0 ${
                     isReverse ? "lg:flex-row-reverse" : "lg:flex-row"
                   }`}
                 >
@@ -258,10 +287,10 @@ export function AboutView() {
             The People Behind Every Meal
           </h2>
           <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-3">
-            {TEAM.map((member) => (
+            {TEAM.map((member, idx) => (
               <div
                 key={member.name}
-                className="group flex flex-col gap-6 rounded-[16px] bg-white p-6"
+                className={`fade-up stagger-${idx + 1} group flex flex-col gap-6 rounded-[16px] bg-white p-6`}
               >
                 <div className="h-[300px] w-full overflow-hidden rounded-[8px]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -302,13 +331,13 @@ export function AboutView() {
             Dr Diet in the Media
           </h2>
           <div className="flex w-full justify-center">
-            {PRESS.map((item) => (
+            {PRESS.map((item, idx) => (
               <a
                 key={item.source}
                 href={item.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex w-full max-w-[420px] flex-col gap-3 rounded-[20px] border-[1.5px] border-[#e2ddd0] bg-[#f8f4ec] px-7 py-8 no-underline transition hover:-translate-y-1 hover:border-[#414c3c] hover:shadow-md"
+                className={`fade-up stagger-${idx + 1} flex w-full max-w-[420px] flex-col gap-3 rounded-[20px] border-[1.5px] border-[#e2ddd0] bg-[#f8f4ec] px-7 py-8 no-underline transition hover:-translate-y-1 hover:border-[#414c3c] hover:shadow-md`}
               >
                 <div className="text-[16px] font-extrabold tracking-[0.02em] text-[#414c3c]">
                   {item.logo} {item.source}

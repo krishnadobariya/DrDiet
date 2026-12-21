@@ -1,5 +1,5 @@
 import React from "react";
-import type { Metadata } from "next";
+  import type { Metadata } from "next";
 import { AboutView } from "@/views/AboutView";
 
 export const metadata: Metadata = {

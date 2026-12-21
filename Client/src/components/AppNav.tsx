@@ -9,13 +9,13 @@ const LEFT_LINKS = [
   { href: "/", label: "Home" },
   { href: "/about", label: "About" },
   { href: "/meals", label: "Menu" },
-  { href: "/#locations", label: "Locations" },
+  { href: "/locations", label: "Locations" },
 ];
 
 const RIGHT_LINKS = [
   { href: "/plans", label: "Subscription" },
-  { href: "/login", label: "Join Us ⌄" },
-  { href: "/wallet", label: "Wallet" },
+  { href: "/join-us", label: "Join Us" },
+  { href: "/contact", label: "Contact" },
 ];
 
 const LOGGED_IN_LINKS = [
