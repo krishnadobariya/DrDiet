@@ -208,10 +208,10 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
           />
         ) : (
           <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2 lg:grid-cols-3">
-            {visibleOrders.map((order) => {
+            {visibleOrders.map((order, orderIndex) => {
               const mealInfo = order.meal ? mealLookup.get(order.meal.id) : undefined;
               const canModify = ["scheduled", "confirmed"].includes(order.status);
-              const mealDetailHref = `/meals/${order.meal?.id ?? Array.from(mealLookup.keys())[0] ?? "22222222-2222-2222-2222-222222222201"}`;
+              const mealDetailHref = `/meals/${mealInfo?.slug ?? compatibleMeals[0]?.slug ?? "herb-grilled-paneer-quinoa-bowl"}`;
 
               return (
                 <article
@@ -223,9 +223,10 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
                     className="relative block h-[153px] w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]"
                   >
                     <Image
-                      src="/images/dashboard-upcoming-meal.png"
+                      src={mealInfo?.imageUrls[0] ?? "/images/dashboard-upcoming-meal.png"}
                       alt={order.meal?.name ?? "Upcoming meal"}
                       fill
+                      loading={orderIndex < 3 ? "eager" : undefined}
                       unoptimized
                       className="object-cover"
                     />
@@ -423,7 +424,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
                 >
                   <div className="relative h-[140px] w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]">
                     <Image
-                      src="/images/dashboard-upcoming-meal.png"
+                      src={meal.imageUrls[0] ?? "/images/dashboard-upcoming-meal.png"}
                       alt={meal.name}
                       fill
                       unoptimized

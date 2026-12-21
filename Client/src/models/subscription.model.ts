@@ -4,14 +4,18 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
+const uuidLike = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Invalid UUID.");
+
 export const swapMealSchema = z.object({
-  newMealId: z.string().uuid(),
+  newMealId: uuidLike,
   expectedVersion: z.number().int().min(1),
 });
 
 export const lifecycleActionSchema = z.object({
   action: z.enum(["pause", "resume", "skip", "upgrade_request", "downgrade_request"]),
-  orderId: z.string().uuid().optional(),
+  orderId: uuidLike.optional(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   reason: z.string().trim().max(250).optional(),
@@ -35,6 +39,7 @@ export interface DashboardOrderItem {
     id: string;
     name: string;
     caloriesKcal: number | null;
+    imageUrl: string | null;
   } | null;
 }
 
@@ -80,7 +85,7 @@ export const SubscriptionModel = {
     const { data: orders, error: ordersErr } = await supabase
       .from("meal_orders")
       .select(
-        "id, service_date, meal_slot, dispatch_time, cutoff_at, status, delivery_preference, version, meal_selections ( meal_id, meal_snapshot, nutrition_snapshot )"
+        "id, service_date, meal_slot, dispatch_time, cutoff_at, status, delivery_preference, version, meal_selections ( meal_id, meal_snapshot, nutrition_snapshot, meals ( image_urls ) )"
       )
       .eq("subscription_id", sub.id)
       .order("service_date", { ascending: true })
@@ -93,8 +98,9 @@ export const SubscriptionModel = {
     const mappedOrders: DashboardOrderItem[] = (orders ?? []).map((o) => {
       const sel = o.meal_selections as unknown as {
         meal_id: string;
-        meal_snapshot: { name?: string };
+        meal_snapshot: { name?: string; imageUrls?: string[] };
         nutrition_snapshot: { caloriesKcal?: number };
+        meals?: { image_urls?: string[] } | null;
       } | null;
 
       return {
@@ -111,6 +117,8 @@ export const SubscriptionModel = {
               id: sel.meal_id,
               name: sel.meal_snapshot?.name ?? "Selected Meal",
               caloriesKcal: sel.nutrition_snapshot?.caloriesKcal ?? null,
+              imageUrl:
+                sel.meal_snapshot?.imageUrls?.[0] ?? sel.meals?.image_urls?.[0] ?? null,
             }
           : null,
       };

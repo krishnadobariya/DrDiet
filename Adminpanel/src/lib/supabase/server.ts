@@ -13,6 +13,9 @@ export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
 
   return createServerClient(url, key, {
+    cookieOptions: {
+      name: "sb-drdiet-admin-auth",
+    },
     cookies: {
       getAll() {
         return cookieStore.getAll();

@@ -32,6 +32,7 @@ export type UpsertMealInput = z.infer<typeof upsertMealSchema>;
 export interface MealSummary {
   id: string;
   code: string;
+  slug?: string;
   name: string;
   description: string;
   status: "draft" | "active" | "archived";
@@ -75,6 +76,13 @@ interface RawMealRow {
   goal_meal_mappings: Array<{ goal_id: string; priority_score: number }> | null;
 }
 
+export function toMealSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 function mapRawMeal(row: RawMealRow): MealSummary {
   const goalPriorities: Record<string, number> = {};
   for (const g of row.goal_meal_mappings ?? []) {
@@ -84,6 +92,7 @@ function mapRawMeal(row: RawMealRow): MealSummary {
   return {
     id: row.id,
     code: row.code,
+    slug: toMealSlug(row.name),
     name: row.name,
     description: row.description,
     status: row.status,
@@ -135,12 +144,23 @@ export const MealModel = {
     return ((data ?? []) as unknown as RawMealRow[]).map(mapRawMeal);
   },
 
-  async getActiveMealById(id: string): Promise<MealSummary | null> {
+  async getActiveMealById(idOrSlug: string): Promise<MealSummary | null> {
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug);
+
+    if (!isUuid) {
+      const normalized = idOrSlug.toLowerCase();
+      const meals = await this.listActiveMeals();
+      return (
+        meals.find((m) => m.slug === normalized || m.code.toLowerCase() === normalized) ?? null
+      );
+    }
+
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("meals")
       .select(MEAL_SELECT)
-      .eq("id", id)
+      .eq("id", idOrSlug)
       .eq("status", "active")
       .maybeSingle();
 

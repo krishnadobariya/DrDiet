@@ -387,7 +387,7 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
                       type="button"
                       onClick={() => {
                         setModal(null);
-                        router.push(`/meals/${swap.id}`);
+                        router.push(`/meals/${swap.slug ?? swap.id}`);
                       }}
                       className="cursor-pointer rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#353f31]"
                     >

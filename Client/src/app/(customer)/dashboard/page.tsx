@@ -21,6 +21,10 @@ export default async function DashboardPage() {
     cookies(),
   ]);
 
+  if (!dashboard.subscription) {
+    redirect("/plans");
+  }
+
   const menu = await MealService.listPublicCatalogue({
     recommendation: {
       goalId: profile.profile.goalId,

@@ -43,11 +43,11 @@ export const MealController = {
     }
   },
 
-  async getPublicMeal(rawId: string) {
+  async getPublicMeal(rawIdOrSlug: string) {
     try {
-      const parsedId = idSchema.safeParse(rawId);
-      if (!parsedId.success) {
-        throw new AppError("VALIDATION_ERROR", "Invalid meal ID.");
+      const trimmed = rawIdOrSlug.trim();
+      if (!trimmed || !/^[a-z0-9-]+$/i.test(trimmed)) {
+        throw new AppError("VALIDATION_ERROR", "Invalid meal identifier.");
       }
 
       const user = await getCurrentUser();
@@ -57,7 +57,7 @@ export const MealController = {
         excludedAllergenIds = profileBundle.selectedAllergenIds;
       }
 
-      const detail = await MealService.getPublicMealDetail(parsedId.data, excludedAllergenIds);
+      const detail = await MealService.getPublicMealDetail(trimmed, excludedAllergenIds);
       if (!detail.meal) {
         throw new AppError("NOT_FOUND", "Meal not found.");
       }

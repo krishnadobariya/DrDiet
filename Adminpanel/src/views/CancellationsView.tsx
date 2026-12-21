@@ -1,196 +1,115 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { showAdminToast } from "@/components/AdminToast";
 import { AdminEmptyState } from "@/components/AdminEmptyState";
-
-type RequestStatus = "pending" | "approved" | "rejected";
-
-interface CancellationRequest {
-  id: string;
-  customerName: string;
-  phone: string;
-  email: string;
-  planName: string;
-  goal: string;
-  dateRange: string;
-  ratePerMealPaise: number;
-  requestedAt: string;
-  customerReason: string;
-  status: RequestStatus;
-  meals: {
-    consumed: number;
-    lockedOrPrepared: number;
-    dispatched: number;
-    eligibleUnused: number;
-    purchased: number;
-  };
-  cutoffNote: string;
-  history: {
-    paymentLabel: string;
-    paymentValue: string;
-    autoRenewal: string;
-    pausesAndSkips: string;
-    earlierCancellations: string;
-  };
-  decision?: {
-    action: "approved" | "rejected";
-    creditedPaise: number;
-    feeWaived: boolean;
-    adjustedEligiblePaise?: number;
-    reason: string;
-    decidedAt: string;
-  };
-}
-
-const CANCELLATION_FEE_PAISE = 20_000; // ₹200
-
-const INITIAL_REQUESTS: CancellationRequest[] = [
-  {
-    id: "CR-1042",
-    customerName: "Ashish Sharma",
-    phone: "+91 98765 43210",
-    email: "ashish@drdiet.fit",
-    planName: "Monthly",
-    goal: "Weight Loss",
-    dateRange: "12 Jan – 10 Feb 2027",
-    ratePerMealPaise: 24_000,
-    requestedAt: "Today, 8:40 AM",
-    customerReason: "Moving out of Bangalore",
-    status: "pending",
-    meals: {
-      consumed: 11,
-      lockedOrPrepared: 1,
-      dispatched: 0,
-      eligibleUnused: 10,
-      purchased: 22,
-    },
-    cutoffNote: "Today's lunch is past the 6-hour cut-off, so it is not credited.",
-    history: {
-      paymentLabel: "Payment 12 Jan",
-      paymentValue: "₹5,544 · Paid",
-      autoRenewal: "On · next ₹5,344",
-      pausesAndSkips: "None",
-      earlierCancellations: "None",
-    },
-  },
-  {
-    id: "CR-1041",
-    customerName: "Neha Rao",
-    phone: "+91 98450 21984",
-    email: "neha.rao@drdiet.fit",
-    planName: "Weekly",
-    goal: "Balanced Wellness",
-    dateRange: "20 Jan – 27 Jan 2027",
-    ratePerMealPaise: 26_000,
-    requestedAt: "Yesterday, 7:15 PM",
-    customerReason: "Travelling for work for two weeks",
-    status: "pending",
-    meals: {
-      consumed: 7,
-      lockedOrPrepared: 1,
-      dispatched: 0,
-      eligibleUnused: 6,
-      purchased: 14,
-    },
-    cutoffNote: "Tomorrow's breakfast is inside the 6-hour cut-off, so it is not credited.",
-    history: {
-      paymentLabel: "Payment 20 Jan",
-      paymentValue: "₹3,640 · Paid",
-      autoRenewal: "Off",
-      pausesAndSkips: "1 skip (22 Jan)",
-      earlierCancellations: "None",
-    },
-  },
-  {
-    id: "CR-1040",
-    customerName: "Rahul Menon",
-    phone: "+91 99001 77432",
-    email: "rahul.m@drdiet.fit",
-    planName: "Monthly",
-    goal: "High Protein",
-    dateRange: "10 Jan – 08 Feb 2027",
-    ratePerMealPaise: 23_000,
-    requestedAt: "26 Jan, 11:02 AM",
-    customerReason: "Doctor advised temporary home-cooked diet",
-    status: "pending",
-    meals: {
-      consumed: 10,
-      lockedOrPrepared: 2,
-      dispatched: 0,
-      eligibleUnused: 18,
-      purchased: 30,
-    },
-    cutoffNote: "Today's lunch and dinner are already prepared, so they are excluded.",
-    history: {
-      paymentLabel: "Payment 10 Jan",
-      paymentValue: "₹6,900 · Paid",
-      autoRenewal: "On · next ₹6,900",
-      pausesAndSkips: "2 pauses",
-      earlierCancellations: "None",
-    },
-  },
-  {
-    id: "CR-1039",
-    customerName: "Sana Khan",
-    phone: "+91 97412 88321",
-    email: "sana.khan@drdiet.fit",
-    planName: "Weekly",
-    goal: "Weight Loss",
-    dateRange: "22 Jan – 28 Jan 2027",
-    ratePerMealPaise: 26_000,
-    requestedAt: "25 Jan, 6:30 PM",
-    customerReason: "Switching to a different meal plan",
-    status: "pending",
-    meals: {
-      consumed: 6,
-      lockedOrPrepared: 0,
-      dispatched: 0,
-      eligibleUnused: 1,
-      purchased: 7,
-    },
-    cutoffNote: "All remaining eligible meals are outside the 6-hour cut-off.",
-    history: {
-      paymentLabel: "Payment 22 Jan",
-      paymentValue: "₹1,820 · Paid",
-      autoRenewal: "Off",
-      pausesAndSkips: "None",
-      earlierCancellations: "None",
-    },
-  },
-];
+import { AdminErrorState } from "@/components/AdminErrorState";
+import { useAdminShell } from "@/components/AdminOutletContext";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { CancellationRequestDto, RequestStatus } from "@/services/cancellations.service";
 
 function formatInr(paise: number): string {
   const rupees = Math.round(paise / 100);
-  return `₹${rupees.toLocaleString("en-IN")}`;
+  return `₹${new Intl.NumberFormat("en-IN").format(rupees)}`;
 }
 
-function parseRupeesToPaise(raw: string): number {
-  const cleaned = raw.replace(/[^0-9]/g, "");
-  if (!cleaned) return 0;
-  return Number.parseInt(cleaned, 10) * 100;
+function getBaseEligiblePaise(req: CancellationRequestDto): number {
+  return req.eligibleUnusedValuePaise;
 }
 
-function computeCreditPaise(eligiblePaise: number, waiveFee: boolean): number {
-  const fee = waiveFee ? 0 : CANCELLATION_FEE_PAISE;
+function getNetCreditPaise(
+  eligiblePaise: number,
+  feePaise: number,
+  feeWaived: boolean,
+): number {
+  const fee = feeWaived ? 0 : feePaise;
   return Math.max(0, eligiblePaise - fee);
 }
 
-export function CancellationsView() {
-  const [requests, setRequests] = useState<CancellationRequest[]>(INITIAL_REQUESTS);
-  const [activeTab, setActiveTab] = useState<RequestStatus>("pending");
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_REQUESTS[0]?.id ?? "");
+interface CancellationsViewProps {
+  initialRequests: CancellationRequestDto[];
+}
 
-  // Decision form state
-  const [waiveFee, setWaiveFee] = useState<boolean>(false);
-  const [adjustValue, setAdjustValue] = useState<boolean>(false);
-  const [adjustedInput, setAdjustedInput] = useState<string>("2,400");
-  const [reason, setReason] = useState<string>("");
+export function CancellationsView({ initialRequests }: CancellationsViewProps) {
+  const { selectedOutletId, refreshShellMeta } = useAdminShell();
+  const [requests, setRequests] = useState<CancellationRequestDto[]>(initialRequests);
+  const [activeTab, setActiveTab] = useState<RequestStatus>("pending");
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => initialRequests.find((r) => r.status === "pending")?.id ?? initialRequests[0]?.id ?? null,
+  );
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [waiveFee, setWaiveFee] = useState(false);
+  const [adjustValue, setAdjustValue] = useState(false);
+  const [adjustedInput, setAdjustedInput] = useState("");
+  const [reason, setReason] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [bannerMsg, setBannerMsg] = useState<string | null>(null);
-  const [confirmModal, setConfirmModal] = useState<"approve" | "reject" | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [confirmModal, setConfirmModal] = useState<"approve" | "reject" | null>(null);
+  const isFirstRender = useRef(true);
+
+  const fetchRequests = useCallback(async (outletId: string, showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const query =
+        outletId && outletId !== "all" ? `?outletId=${encodeURIComponent(outletId)}` : "";
+      const res = await fetch(`/api/cancellations${query}`, { cache: "no-store" });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error ?? "Failed to load cancellation requests");
+      }
+      const json = (await res.json()) as { requests: CancellationRequestDto[] };
+      setRequests(json.requests);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load cancellation requests");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      if (selectedOutletId === "all") return;
+    }
+    void fetchRequests(selectedOutletId, true);
+  }, [selectedOutletId, fetchRequests]);
+
+  useEffect(() => {
+    let channel: ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]> | null = null;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const handleRealtime = () => {
+        void fetchRequests(selectedOutletId, false);
+        void refreshShellMeta();
+      };
+      channel = supabase
+        .channel("admin-cancellations-live")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "cancellation_requests" },
+          handleRealtime,
+        )
+        .subscribe();
+    } catch {
+      // Ignore realtime init errors
+    }
+
+    return () => {
+      if (channel) {
+        try {
+          const supabase = createSupabaseBrowserClient();
+          void supabase.removeChannel(channel);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+  }, [selectedOutletId, fetchRequests, refreshShellMeta]);
 
   const counts = useMemo(() => {
     return {
@@ -206,199 +125,162 @@ export function CancellationsView() {
   );
 
   const selectedRequest = useMemo(() => {
-    const match = filteredRequests.find((r) => r.id === selectedId);
-    return match ?? filteredRequests[0] ?? null;
+    if (filteredRequests.length === 0) return null;
+    return filteredRequests.find((r) => r.id === selectedId) ?? filteredRequests[0] ?? null;
   }, [filteredRequests, selectedId]);
 
-  const resetDecisionForm = (req: CancellationRequest | null) => {
+  const resetDecisionForm = (req: CancellationRequestDto | null) => {
     setWaiveFee(false);
     setAdjustValue(false);
-    const baseRupees = req
-      ? Math.round((req.meals.eligibleUnused * req.ratePerMealPaise) / 100)
-      : 0;
-    setAdjustedInput(baseRupees.toLocaleString("en-IN"));
+    setAdjustedInput(req ? String(Math.round(getBaseEligiblePaise(req) / 100)) : "");
     setReason("");
     setErrorMsg(null);
+    setModalError(null);
   };
 
-  const handleSelectRequest = (req: CancellationRequest) => {
-    setSelectedId(req.id);
-    setBannerMsg(null);
-    resetDecisionForm(req);
-  };
-
-  const handleSwitchTab = (tab: RequestStatus) => {
+  const handleSelectTab = (tab: RequestStatus) => {
     setActiveTab(tab);
-    setBannerMsg(null);
     const firstInTab = requests.find((r) => r.status === tab) ?? null;
-    if (firstInTab) {
-      setSelectedId(firstInTab.id);
-    }
+    setSelectedId(firstInTab?.id ?? null);
     resetDecisionForm(firstInTab);
   };
 
-  const baseEligiblePaise = selectedRequest
-    ? selectedRequest.meals.eligibleUnused * selectedRequest.ratePerMealPaise
+  const handleSelectRequest = (req: CancellationRequestDto) => {
+    setSelectedId(req.id);
+    resetDecisionForm(req);
+  };
+
+  const baseEligiblePaise = selectedRequest ? getBaseEligiblePaise(selectedRequest) : 0;
+  const parsedAdjustedRupees = Number(adjustedInput.replace(/[^0-9]/g, ""));
+  const effectiveEligiblePaise =
+    adjustValue && !Number.isNaN(parsedAdjustedRupees) && adjustedInput.trim() !== ""
+      ? parsedAdjustedRupees * 100
+      : baseEligiblePaise;
+  const effectiveCreditPaise = selectedRequest
+    ? getNetCreditPaise(effectiveEligiblePaise, selectedRequest.cancellationFeePaise, waiveFee)
     : 0;
-
-  const effectiveEligiblePaise = adjustValue
-    ? parseRupeesToPaise(adjustedInput)
-    : baseEligiblePaise;
-
-  const effectiveCreditPaise = computeCreditPaise(effectiveEligiblePaise, waiveFee);
 
   const openApproveModal = () => {
     if (!selectedRequest) return;
     if ((waiveFee || adjustValue) && reason.trim().length === 0) {
-      setErrorMsg("Please add a reason for waiving the fee or adjusting the eligible value.");
+      setErrorMsg("Please add a reason when waiving the fee or adjusting the eligible value.");
       return;
     }
-    setModalError(null);
+    setErrorMsg(null);
     setConfirmModal("approve");
   };
 
   const openRejectModal = () => {
     if (!selectedRequest) return;
+    setErrorMsg(null);
     setModalError(null);
     setConfirmModal("reject");
   };
 
-  const executeApprove = () => {
-    if (!selectedRequest) return;
-    const decidedCredit = effectiveCreditPaise;
-    const nextPending = requests.find(
-      (r) => r.status === "pending" && r.id !== selectedRequest.id,
-    );
+  const executeApprove = async () => {
+    if (!selectedRequest || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/cancellations/${selectedRequest.id}/decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "approve",
+          waiveFee,
+          adjustedEligiblePaise: adjustValue ? effectiveEligiblePaise : null,
+          reason: reason.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Failed to approve cancellation");
+      }
 
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === selectedRequest.id
-          ? {
-              ...r,
-              status: "approved",
-              decision: {
-                action: "approved",
-                creditedPaise: decidedCredit,
-                feeWaived: waiveFee,
-                adjustedEligiblePaise: adjustValue ? effectiveEligiblePaise : undefined,
-                reason: reason.trim() || "Standard cancellation approved",
-                decidedAt: "Just now",
-              },
-            }
-          : r,
-      ),
-    );
-
-    setConfirmModal(null);
-    showAdminToast(
-      "Cancellation approved",
-      `${formatInr(decidedCredit)} added to ${selectedRequest.customerName}'s wallet.`,
-    );
-    setBannerMsg(
-      `Approved ${selectedRequest.id} (${selectedRequest.customerName}) and credited ${formatInr(decidedCredit)} to wallet.`,
-    );
-    setErrorMsg(null);
-    if (nextPending) {
-      setSelectedId(nextPending.id);
-      resetDecisionForm(nextPending);
-    } else {
+      setConfirmModal(null);
       resetDecisionForm(null);
+      showAdminToast(
+        `Approved · Credited ${formatInr(effectiveCreditPaise)} to ${selectedRequest.customerName}'s wallet.`,
+        "success",
+      );
+      await Promise.all([fetchRequests(selectedOutletId, false), refreshShellMeta()]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to approve cancellation";
+      setErrorMsg(msg);
+      showAdminToast(msg, "error");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const executeReject = () => {
-    if (!selectedRequest) return;
-    if (reason.trim().length === 0) {
-      setModalError("A reason is required to reject a cancellation request.");
+  const executeReject = async () => {
+    if (!selectedRequest || submitting) return;
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setModalError("Please provide a reason for rejecting this request.");
       return;
     }
 
-    const nextPending = requests.find(
-      (r) => r.status === "pending" && r.id !== selectedRequest.id,
-    );
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/cancellations/${selectedRequest.id}/decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reject",
+          waiveFee: false,
+          adjustedEligiblePaise: null,
+          reason: trimmed,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Failed to reject cancellation");
+      }
 
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === selectedRequest.id
-          ? {
-              ...r,
-              status: "rejected",
-              decision: {
-                action: "rejected",
-                creditedPaise: 0,
-                feeWaived: false,
-                reason: reason.trim(),
-                decidedAt: "Just now",
-              },
-            }
-          : r,
-      ),
-    );
-
-    setConfirmModal(null);
-    setModalError(null);
-    showAdminToast(
-      "Request rejected",
-      "The plan stays active. The customer is told why.",
-    );
-    setBannerMsg(
-      `Rejected ${selectedRequest.id} (${selectedRequest.customerName}). Subscription remains active.`,
-    );
-    setErrorMsg(null);
-    if (nextPending) {
-      setSelectedId(nextPending.id);
-      resetDecisionForm(nextPending);
-    } else {
+      setConfirmModal(null);
+      setModalError(null);
       resetDecisionForm(null);
+      showAdminToast(
+        `Rejected ${selectedRequest.displayCode} · ${selectedRequest.customerName}'s subscription remains active.`,
+        "info",
+      );
+      await Promise.all([fetchRequests(selectedOutletId, false), refreshShellMeta()]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to reject cancellation";
+      setModalError(msg);
+      showAdminToast(msg, "error");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  if (requests.length === 0) {
+  if (loadError && requests.length === 0) {
     return (
-      <AdminEmptyState
-        title="No requests waiting"
-        description="New cancellation requests appear here."
+      <AdminErrorState
+        title="Unable to load cancellation approvals"
+        description={loadError}
+        onRetry={() => void fetchRequests(selectedOutletId, true)}
       />
     );
   }
 
   return (
-    <div className="space-y-2.5">
-      {bannerMsg ? (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#c7d3bf] bg-[#f1f5ef] px-4 py-2 text-[12.5px] text-[#414c3c]"
-        >
-          <span>{bannerMsg}</span>
-          <button
-            type="button"
-            onClick={() => setBannerMsg(null)}
-            className="text-[11.5px] font-medium underline hover:opacity-80"
-          >
-            Dismiss
-          </button>
+    <div className="w-full space-y-3">
+      {loadError ? (
+        <div className="rounded-[12px] border border-[#fecaca] bg-[#fef2f2] px-4 py-2 text-[12px] text-[#b91c1c]">
+          {loadError}
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-        {/* Left Column: Queue & Filter Tabs */}
-        <section
-          aria-label="Cancellation requests queue"
-          className="w-full shrink-0 rounded-[18px] border border-[#ebe0c9] bg-white p-4 lg:w-[330px] xl:w-[350px]"
-        >
-          {/* Filter Pills */}
-          <div role="tablist" aria-label="Request status filter" className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start">
+        {/* Left Column: Tabs + Request Queue */}
+        <section aria-label="Cancellation queue" className="w-full shrink-0 space-y-2.5 lg:w-[270px]">
+          <div className="inline-flex w-full rounded-full border border-[#ebe0c9] bg-white p-1">
             {(
               [
                 { key: "pending", label: `Pending ${counts.pending}` },
-                {
-                  key: "approved",
-                  label: counts.approved > 0 ? `Approved ${counts.approved}` : "Approved",
-                },
-                {
-                  key: "rejected",
-                  label: counts.rejected > 0 ? `Rejected ${counts.rejected}` : "Rejected",
-                },
+                { key: "approved", label: `Approved ${counts.approved}` },
+                { key: "rejected", label: `Rejected ${counts.rejected}` },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.key;
@@ -406,13 +288,11 @@ export function CancellationsView() {
                 <button
                   key={tab.key}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleSwitchTab(tab.key)}
-                  className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition ${
+                  onClick={() => handleSelectTab(tab.key)}
+                  className={`flex-1 cursor-pointer rounded-full px-2.5 py-1.5 text-[11.5px] font-medium transition ${
                     active
                       ? "bg-[#414c3c] text-white"
-                      : "bg-[#f6f1e6] text-[#414c3c] hover:bg-[#ede5d4]"
+                      : "text-[#5a6554] hover:bg-[#f8f4ec] hover:text-[#1a1818]"
                   }`}
                 >
                   {tab.label}
@@ -421,48 +301,52 @@ export function CancellationsView() {
             })}
           </div>
 
-          {/* Request List */}
-          <div className="mt-3.5 space-y-2.5">
+          <div className={`space-y-2 transition-opacity ${loading ? "opacity-60" : "opacity-100"}`}>
             {filteredRequests.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#d6cfc0] bg-[#fcfaf6] p-5 text-center text-[12.5px] text-[#7b7b7b]">
-                No {activeTab} cancellation requests.
-              </div>
+              <AdminEmptyState
+                title={
+                  activeTab === "pending"
+                    ? "No pending cancellation requests"
+                    : activeTab === "approved"
+                      ? "No approved cancellations"
+                      : "No rejected cancellations"
+                }
+                description={
+                  activeTab === "pending"
+                    ? "All customer cancellation requests have been reviewed."
+                    : "Decisions you make will appear here."
+                }
+              />
             ) : (
               filteredRequests.map((req) => {
                 const isSelected = selectedRequest?.id === req.id;
-                const defaultCredit = computeCreditPaise(
-                  req.meals.eligibleUnused * req.ratePerMealPaise,
-                  false,
-                );
-                const displayAmount =
-                  req.status === "approved" && req.decision
-                    ? formatInr(req.decision.creditedPaise)
-                    : req.status === "rejected"
-                      ? "₹0"
-                      : formatInr(defaultCredit);
+                const previewPaise =
+                  req.status === "pending"
+                    ? getNetCreditPaise(getBaseEligiblePaise(req), req.cancellationFeePaise, false)
+                    : (req.decision?.creditedPaise ?? 0);
 
                 return (
                   <button
                     key={req.id}
                     type="button"
                     onClick={() => handleSelectRequest(req)}
-                    className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${
+                    className={`w-full cursor-pointer rounded-[16px] border px-4 py-3 text-left transition ${
                       isSelected
-                        ? "border-[#414c3c] bg-[#f4f6f0]"
-                        : "border-[#ebe0c9] bg-white hover:border-[#c8bfae]"
+                        ? "border-[#1a1818] bg-white shadow-xs"
+                        : "border-[#ebe0c9] bg-white/85 hover:border-[#414c3c]/50 hover:bg-white"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-[13.5px] font-medium text-[#1a1818]">
+                      <span className="text-[13.5px] font-semibold text-[#1a1818]">
                         {req.customerName}
                       </span>
                       <span className="text-[13.5px] font-semibold text-[#1a1818] tabular-nums">
-                        {displayAmount}
+                        {formatInr(previewPaise)}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11.5px] text-[#7b7b7b]">
-                      {req.planName} · {req.meals.eligibleUnused}{" "}
-                      {req.meals.eligibleUnused === 1 ? "meal" : "meals"} unused
+                    <p className="mt-1 text-[11.5px] text-[#5a6554]">
+                      {req.planName} · {req.meals.eligibleUnused} meal
+                      {req.meals.eligibleUnused === 1 ? "" : "s"} unused
                     </p>
                     <p className="mt-0.5 text-[10.5px] text-[#8d887e]">
                       Requested {req.requestedAt}
@@ -495,7 +379,7 @@ export function CancellationsView() {
                     </h2>
                     <p className="mt-0.5 text-[12px] text-[#7b7b7b]">
                       {selectedRequest.phone} · {selectedRequest.email} · Request{" "}
-                      {selectedRequest.id}
+                      {selectedRequest.displayCode}
                     </p>
                     <p className="mt-1 text-[12px] font-medium text-[#1a1818]">
                       {selectedRequest.planName} Plan · {selectedRequest.goal} ·{" "}
@@ -589,9 +473,7 @@ export function CancellationsView() {
                       <span className="font-medium text-[#1a1818] tabular-nums">
                         {selectedRequest.status === "pending"
                           ? formatInr(effectiveEligiblePaise)
-                          : formatInr(
-                              selectedRequest.decision?.adjustedEligiblePaise ?? baseEligiblePaise,
-                            )}
+                          : formatInr(baseEligiblePaise)}
                       </span>
                     </div>
 
@@ -612,7 +494,7 @@ export function CancellationsView() {
                             : selectedRequest.decision?.feeWaived
                         )
                           ? "₹0 (waived)"
-                          : "- ₹200"}
+                          : `- ${formatInr(selectedRequest.cancellationFeePaise)}`}
                       </span>
                     </div>
 
@@ -699,7 +581,9 @@ export function CancellationsView() {
                           }}
                           className="h-4 w-4 rounded border-[#c8bfae] accent-[#414c3c]"
                         />
-                        <span>Waive the ₹200 fee</span>
+                        <span>
+                          Waive the {formatInr(selectedRequest.cancellationFeePaise)} fee
+                        </span>
                       </label>
 
                       <div className="flex flex-wrap items-center gap-2.5">
@@ -777,17 +661,21 @@ export function CancellationsView() {
                       <div className="flex shrink-0 items-center gap-2.5">
                         <button
                           type="button"
+                          disabled={submitting}
                           onClick={openRejectModal}
-                          className="rounded-full border border-[#dc2626] bg-white px-4 py-2 text-[12px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2]"
+                          className="cursor-pointer rounded-full border border-[#dc2626] bg-white px-4 py-2 text-[12px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2] disabled:opacity-50"
                         >
                           Reject request
                         </button>
                         <button
                           type="button"
+                          disabled={submitting}
                           onClick={openApproveModal}
-                          className="rounded-full bg-[#414c3c] px-5 py-2 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
+                          className="cursor-pointer rounded-full bg-[#414c3c] px-5 py-2 text-[12px] font-medium text-white transition hover:bg-[#343d30] disabled:opacity-50"
                         >
-                          Approve and credit {formatInr(effectiveCreditPaise)}
+                          {submitting
+                            ? "Processing..."
+                            : `Approve and credit ${formatInr(effectiveCreditPaise)}`}
                         </button>
                       </div>
                     </div>
@@ -806,21 +694,27 @@ export function CancellationsView() {
         description={
           selectedRequest
             ? `${formatInr(effectiveCreditPaise)} will be added to ${selectedRequest.customerName}'s wallet (${
-                waiveFee ? "₹0 fee waived" : `₹200 becomes ${formatInr(effectiveEligiblePaise)}`
+                waiveFee
+                  ? "₹0 fee waived"
+                  : `${formatInr(selectedRequest.cancellationFeePaise)} fee applied on ${formatInr(effectiveEligiblePaise)}`
               }). ${selectedRequest.meals.eligibleUnused} unused meals are cancelled. Meals already locked are still delivered. Auto-renewal turns off.`
             : ""
         }
         cancelLabel="Cancel"
-        confirmLabel="Approve and credit"
+        confirmLabel={submitting ? "Approving..." : "Approve and credit"}
         variant="primary"
-        onCancel={() => setConfirmModal(null)}
-        onConfirm={executeApprove}
+        onCancel={() => {
+          if (!submitting) setConfirmModal(null);
+        }}
+        onConfirm={() => void executeApprove()}
       />
 
       {/* Popup - Reject cancellation */}
       <ConfirmModal
         open={confirmModal === "reject" && Boolean(selectedRequest)}
-        title={selectedRequest ? `Reject request ${selectedRequest.id}?` : "Reject request?"}
+        title={
+          selectedRequest ? `Reject request ${selectedRequest.displayCode}?` : "Reject request?"
+        }
         description={
           selectedRequest
             ? `${selectedRequest.customerName}'s plan stays active and nothing is credited. The customer sees your reason.`
@@ -836,13 +730,15 @@ export function CancellationsView() {
         }}
         errorMessage={modalError}
         cancelLabel="Cancel"
-        confirmLabel="Reject request"
+        confirmLabel={submitting ? "Rejecting..." : "Reject request"}
         variant="danger"
         onCancel={() => {
-          setConfirmModal(null);
-          setModalError(null);
+          if (!submitting) {
+            setConfirmModal(null);
+            setModalError(null);
+          }
         }}
-        onConfirm={executeReject}
+        onConfirm={() => void executeReject()}
       />
     </div>
   );

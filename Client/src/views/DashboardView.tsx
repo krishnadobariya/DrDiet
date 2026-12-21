@@ -144,6 +144,7 @@ export function DashboardView({
   const [rescheduleDropdownOpen, setRescheduleDropdownOpen] = useState(false);
   const [reschedulePicked, setReschedulePicked] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
+  const [swappingMealId, setSwappingMealId] = useState<string | null>(null);
   const [autoRenewConsent, setAutoRenewConsent] = useState(
     Boolean(initialData.subscription?.autoRenew)
   );
@@ -217,6 +218,7 @@ export function DashboardView({
   async function handleSwapMeal(orderId: string, version: number, newMealId: string) {
     if (!newMealId) return;
     setBusyAction(true);
+    setSwappingMealId(newMealId);
     setError(null);
     setNotice(null);
 
@@ -237,8 +239,11 @@ export function DashboardView({
       });
       setModalState(null);
       await refresh();
+    } catch {
+      setError("Network error while swapping meal.");
     } finally {
       setBusyAction(false);
+      setSwappingMealId(null);
     }
   }
 
@@ -763,7 +768,7 @@ export function DashboardView({
               {data.orders.slice(0, 3).map((order) => {
                 const mealInfo = order.meal ? mealLookup.get(order.meal.id) : undefined;
                 const canModify = ["scheduled", "confirmed"].includes(order.status);
-                const mealDetailHref = `/meals/${order.meal?.id ?? Array.from(mealLookup.keys())[0] ?? "22222222-2222-2222-2222-222222222201"}`;
+                const mealDetailHref = `/meals/${mealInfo?.slug ?? compatibleMeals[0]?.slug ?? "herb-grilled-paneer-quinoa-bowl"}`;
 
                 return (
                   <article
@@ -775,9 +780,10 @@ export function DashboardView({
                       className="relative block h-[153px] w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]"
                     >
                       <Image
-                        src="/images/dashboard-upcoming-meal.png"
+                        src={mealInfo?.imageUrls[0] ?? "/images/dashboard-upcoming-meal.png"}
                         alt={order.meal?.name ?? "Upcoming meal"}
                         fill
+                        loading="eager"
                         unoptimized
                         className="object-cover"
                       />
@@ -1000,6 +1006,12 @@ export function DashboardView({
               </button>
             </div>
 
+            {error ? (
+              <p className="rounded-xl bg-[#fef2f2] px-3 py-2 text-[12px] font-medium text-[#b91c1c]">
+                {error}
+              </p>
+            ) : null}
+
             {compatibleMeals.length === 0 ? (
               <p className="py-6 text-center text-sm text-[#7b7b7b]">
                 No compatible alternative meals available for your dietary profile.
@@ -1013,7 +1025,7 @@ export function DashboardView({
                   >
                     <div className="relative h-[140px] w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]">
                       <Image
-                        src="/images/dashboard-upcoming-meal.png"
+                        src={meal.imageUrls[0] ?? "/images/dashboard-upcoming-meal.png"}
                         alt={meal.name}
                         fill
                         unoptimized
@@ -1042,9 +1054,13 @@ export function DashboardView({
                       type="button"
                       disabled={busyAction}
                       onClick={() => void handleSwapMeal(modalOrder.id, modalOrder.version, meal.id)}
-                      className="mt-auto flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#414c3c] py-2 text-[13px] font-medium text-white hover:bg-[#323b2e] disabled:opacity-60"
+                      className={`mt-auto flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#414c3c] py-2 text-[13px] font-medium text-white hover:bg-[#323b2e] ${
+                        swappingMealId === meal.id ? "opacity-60 cursor-wait" : ""
+                      }`}
                     >
-                      <span>{busyAction ? "Swapping..." : "Swap With This Meal"}</span>
+                      <span>
+                        {swappingMealId === meal.id ? "Swapping..." : "Swap With This Meal"}
+                      </span>
                       <span aria-hidden="true">↻</span>
                     </button>
                   </div>

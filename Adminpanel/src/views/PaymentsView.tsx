@@ -1,785 +1,677 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { showAdminToast } from "@/components/AdminToast";
 import { AdminEmptyState } from "@/components/AdminEmptyState";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { PaymentsPageDataDto } from "@/services/payments.service";
 
-type TxStatus = "Paid" | "Failed";
 type MainTab = "Transactions" | "Wallet ledger" | "Reconciliation";
-
-interface TransactionRow {
-  id: string;
-  date: string;
-  customer: string;
-  type: string;
-  gatewayRef: string;
-  method: string;
-  amountPaise: number;
-  status: TxStatus;
-}
-
-interface LedgerRow {
-  id: string;
-  date: string;
-  customer: string;
-  sourceReason: string;
-  deltaPaise: number; // positive = credit, negative = debit
-}
-
-const INITIAL_TRANSACTIONS: TransactionRow[] = [
-  {
-    id: "TX-1",
-    date: "27 Jan",
-    customer: "Nisha Kapoor",
-    type: "Renewal",
-    gatewayRef: "pay_demo_1048",
-    method: "UPI",
-    amountPaise: 554_400,
-    status: "Paid",
-  },
-  {
-    id: "TX-2",
-    date: "26 Jan",
-    customer: "Lata Joshi",
-    type: "New plan",
-    gatewayRef: "pay_demo_1047",
-    method: "Card",
-    amountPaise: 554_400,
-    status: "Failed",
-  },
-  {
-    id: "TX-3",
-    date: "25 Jan",
-    customer: "Neha Rao",
-    type: "New plan",
-    gatewayRef: "pay_demo_1043",
-    method: "UPI",
-    amountPaise: 273_000,
-    status: "Paid",
-  },
-  {
-    id: "TX-4",
-    date: "24 Jan",
-    customer: "Farhan Ali",
-    type: "Renewal",
-    gatewayRef: "pay_demo_1040",
-    method: "Card",
-    amountPaise: 554_400,
-    status: "Failed",
-  },
-  {
-    id: "TX-5",
-    date: "23 Jan",
-    customer: "Priyanka Bose",
-    type: "Trial meal",
-    gatewayRef: "pay_demo_1036",
-    method: "UPI",
-    amountPaise: 9_900,
-    status: "Paid",
-  },
-  {
-    id: "TX-6",
-    date: "22 Jan",
-    customer: "Anil George",
-    type: "Renewal",
-    gatewayRef: "pay_demo_1031",
-    method: "Net banking",
-    amountPaise: 136_500,
-    status: "Failed",
-  },
-  {
-    id: "TX-7",
-    date: "20 Jan",
-    customer: "Meera Das",
-    type: "New plan",
-    gatewayRef: "pay_demo_1019",
-    method: "Card",
-    amountPaise: 1_524_600,
-    status: "Paid",
-  },
-  {
-    id: "TX-8",
-    date: "12 Jan",
-    customer: "Ashish Sharma",
-    type: "New plan",
-    gatewayRef: "pay_demo_0987",
-    method: "Card",
-    amountPaise: 554_400,
-    status: "Paid",
-  },
-];
-
-const INITIAL_LEDGER: LedgerRow[] = [
-  {
-    id: "LG-1",
-    date: "24 Jan",
-    customer: "Rohit Verma",
-    sourceReason: "Cancellation credit · CR-1031",
-    deltaPaise: 196_000,
-  },
-  {
-    id: "LG-2",
-    date: "19 Jan",
-    customer: "Arjun Shetty",
-    sourceReason: "Promotion",
-    deltaPaise: 20_000,
-  },
-  {
-    id: "LG-3",
-    date: "15 Jan",
-    customer: "Divya Pillai",
-    sourceReason: "Used at checkout",
-    deltaPaise: -15_000,
-  },
-  {
-    id: "LG-4",
-    date: "12 Dec",
-    customer: "Ashish Sharma",
-    sourceReason: "Used at checkout",
-    deltaPaise: -40_000,
-  },
-];
-
-const RECONCILIATION_ITEMS = [
-  {
-    ref: "pay_demo_1047",
-    customer: "Lata Joshi",
-    issue: "Gateway timeout — verify webhook before retry",
-    amountPaise: 554_400,
-  },
-  {
-    ref: "pay_demo_1040",
-    customer: "Farhan Ali",
-    issue: "Pending settlement confirmation from provider",
-    amountPaise: 554_400,
-  },
-];
-
-const CUSTOMER_BASE_BALANCES_PAISE: Record<string, number> = {
-  "Ashish Sharma": 20_000,
-  "Neha Rao": 0,
-  "Arjun Shetty": 20_000,
-  "Rohit Verma": 196_000,
-};
 
 function formatInr(paise: number): string {
   const rupees = Math.round(Math.abs(paise) / 100);
-  return `₹${rupees.toLocaleString("en-IN")}`;
+  const formatted = `₹${rupees.toLocaleString("en-IN")}`;
+  return paise < 0 ? `- ${formatted}` : formatted;
 }
 
-export function PaymentsView() {
+interface PaymentsViewProps {
+  initialData: PaymentsPageDataDto;
+}
+
+export function PaymentsView({ initialData }: PaymentsViewProps) {
+  const [data, setData] = useState<PaymentsPageDataDto>(initialData);
   const [activeTab, setActiveTab] = useState<MainTab>("Transactions");
-  const [search, setSearch] = useState<string>("");
-  const [ledger, setLedger] = useState<LedgerRow[]>(INITIAL_LEDGER);
-  const [balancesPaise, setBalancesPaise] = useState<Record<string, number>>(
-    CUSTOMER_BASE_BALANCES_PAISE,
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // Wallet adjustment state
+  const [adjCustomerId, setAdjCustomerId] = useState(initialData.customers[0]?.id ?? "");
+  const [adjDirection, setAdjDirection] = useState<"credit" | "debit">("credit");
+  const [adjAmount, setAdjAmount] = useState("0");
+  const [adjSource, setAdjSource] = useState<"admin_adjustment" | "promotion">("admin_adjustment");
+  const [adjReason, setAdjReason] = useState("");
+  const [adjError, setAdjError] = useState<string | null>(null);
+  const [confirmAdjOpen, setConfirmAdjOpen] = useState(false);
+
+  // Payment reversal state
+  const [revPaymentId, setRevPaymentId] = useState("");
+  const [revReason, setRevReason] = useState("");
+  const [revError, setRevError] = useState<string | null>(null);
+  const [confirmRevOpen, setConfirmRevOpen] = useState(false);
+
+  const refreshPayments = useCallback(async () => {
+    try {
+      const res = await fetch("/api/payments", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as PaymentsPageDataDto;
+      setData(json);
+    } catch {
+      // Ignore transient errors
+    }
+  }, []);
+
+  useEffect(() => {
+    let channel: ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]> | null =
+      null;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const handleRealtime = () => {
+        void refreshPayments();
+      };
+      channel = supabase
+        .channel("admin-payments-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "payment_attempts" }, handleRealtime)
+        .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, handleRealtime)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wallet_transactions" }, handleRealtime)
+        .on("postgres_changes", { event: "*", schema: "public", table: "payment_reversals" }, handleRealtime)
+        .subscribe();
+    } catch {
+      // Ignore realtime init errors
+    }
+    return () => {
+      if (channel) {
+        try {
+          const supabase = createSupabaseBrowserClient();
+          void supabase.removeChannel(channel);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+  }, [refreshPayments]);
+
+  const filteredTransactions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return data.transactions;
+    return data.transactions.filter(
+      (t) =>
+        t.customer.toLowerCase().includes(q) ||
+        t.gatewayRef.toLowerCase().includes(q),
+    );
+  }, [data.transactions, search]);
+
+  const filteredLedger = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return data.ledger;
+    return data.ledger.filter(
+      (l) =>
+        l.customer.toLowerCase().includes(q) ||
+        l.sourceReason.toLowerCase().includes(q),
+    );
+  }, [data.ledger, search]);
+
+  const selectedCustomer = useMemo(
+    () => data.customers.find((c) => c.id === adjCustomerId) ?? data.customers[0] ?? null,
+    [data.customers, adjCustomerId],
   );
 
-  // Wallet adjustment form
-  const [adjCustomer, setAdjCustomer] = useState<string>("Ashish Sharma");
-  const [adjMode, setAdjMode] = useState<"Add credit" | "Deduct">("Add credit");
-  const [adjAmountInput, setAdjAmountInput] = useState<string>("0");
-  const [adjSource, setAdjSource] = useState<string>("Approved adjustment");
-  const [adjReason, setAdjReason] = useState<string>("");
-  const [secondApprovalAbove, setSecondApprovalAbove] = useState<string>("");
-  const [adjError, setAdjError] = useState<string | null>(null);
+  const paidTransactions = useMemo(
+    () => data.transactions.filter((t) => Boolean(t.paymentId)),
+    [data.transactions],
+  );
 
-  // Payment reversal form
-  const [revRef, setRevRef] = useState<string>("");
-  const [revReason, setRevReason] = useState<string>("");
-  const [revError, setRevError] = useState<string | null>(null);
-
-  const [toast, setToast] = useState<string | null>(null);
-  const [confirmKind, setConfirmKind] = useState<"adjustment" | "reversal" | null>(null);
-  const [modalError, setModalError] = useState<string | null>(null);
-
-  const filteredTx = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return INITIAL_TRANSACTIONS;
-    return INITIAL_TRANSACTIONS.filter(
-      (tx) =>
-        tx.customer.toLowerCase().includes(q) ||
-        tx.gatewayRef.toLowerCase().includes(q) ||
-        tx.type.toLowerCase().includes(q),
-    );
-  }, [search]);
-
-  const currentBalancePaise = balancesPaise[adjCustomer] ?? 0;
-
-  const handleSubmitAdjustment = () => {
-    const rupees = Number.parseInt(adjAmountInput.replace(/[^0-9]/g, ""), 10) || 0;
-    const deltaPaise = rupees * 100;
-
-    if (deltaPaise <= 0) {
-      setAdjError("Enter an amount greater than ₹0.");
+  const submitWalletAdjustment = async () => {
+    if (!selectedCustomer || busy) return;
+    const rupees = Number.parseInt(adjAmount.replace(/[^0-9]/g, ""), 10) || 0;
+    const amountPaise = rupees * 100;
+    if (amountPaise < 100) {
+      setAdjError("Enter an amount of at least ₹1.");
+      setConfirmAdjOpen(false);
       return;
     }
-    if (adjMode === "Deduct" && currentBalancePaise - deltaPaise < 0) {
-      setAdjError("Wallet balance cannot go below ₹0.");
-      return;
-    }
-    setAdjError(null);
-    setModalError(null);
-    setConfirmKind("adjustment");
-  };
-
-  const executeAdjustment = () => {
-    const rupees = Number.parseInt(adjAmountInput.replace(/[^0-9]/g, ""), 10) || 0;
-    const deltaPaise = rupees * 100;
     if (!adjReason.trim()) {
-      setModalError("A reason is required for the wallet ledger audit log.");
+      setAdjError("A reason is required for the audit log.");
+      setConfirmAdjOpen(false);
       return;
     }
 
-    const signedDelta = adjMode === "Add credit" ? deltaPaise : -deltaPaise;
-    const newEntry: LedgerRow = {
-      id: `LG-${ledger.length + 1}`,
-      date: "27 Jan",
-      customer: adjCustomer,
-      sourceReason: `${adjSource} · ${adjReason.trim()}`,
-      deltaPaise: signedDelta,
-    };
+    setBusy(true);
+    try {
+      const res = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "wallet_adjustment",
+          customerId: selectedCustomer.id,
+          direction: adjDirection,
+          amountPaise,
+          source: adjSource,
+          reason: adjReason.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to post wallet adjustment");
 
-    setLedger((prev) => [newEntry, ...prev]);
-    setBalancesPaise((prev) => ({
-      ...prev,
-      [adjCustomer]: (prev[adjCustomer] ?? 0) + signedDelta,
-    }));
-    setConfirmKind(null);
-    setModalError(null);
-    setAdjAmountInput("0");
-    setAdjReason("");
-    setAdjError(null);
-    showAdminToast(
-      "Sent for approval",
-      "The balance changes only after approval.",
-    );
-    setToast(
-      `Posted ${adjMode === "Add credit" ? "+" : "-"}${formatInr(deltaPaise)} ledger entry for ${adjCustomer}.`,
-    );
-  };
-
-  const handleRequestReversal = () => {
-    if (!revRef) {
-      setRevError("Select a gateway reference to request a reversal.");
-      return;
+      setConfirmAdjOpen(false);
+      setAdjAmount("0");
+      setAdjReason("");
+      setAdjError(null);
+      showAdminToast(
+        `Wallet ${adjDirection === "credit" ? "credited" : "debited"}`,
+        `${formatInr(amountPaise)} for ${selectedCustomer.name}`,
+      );
+      await refreshPayments();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to post wallet adjustment";
+      setAdjError(msg);
+      showAdminToast(msg, "error");
+      setConfirmAdjOpen(false);
+    } finally {
+      setBusy(false);
     }
-    setRevError(null);
-    setModalError(null);
-    setConfirmKind("reversal");
   };
 
-  const executeReversal = () => {
-    if (!revReason.trim()) {
-      setModalError("A reason is required to request a payment reversal.");
-      return;
+  const handleReconcile = async (attemptId: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reconcile", attemptId }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to reconcile");
+      showAdminToast("Reconciled", "Payment attempt marked as reconciled.");
+      await refreshPayments();
+    } catch (err) {
+      showAdminToast(err instanceof Error ? err.message : "Reconciliation failed", "error");
+    } finally {
+      setBusy(false);
     }
-    setConfirmKind(null);
-    setModalError(null);
-    showAdminToast(
-      "Reversal requested",
-      "No money moves until it is approved.",
-    );
-    setToast(`Submitted payment reversal request for ${revRef} (${revReason.trim()}).`);
-    setRevRef("");
-    setRevReason("");
-    setRevError(null);
   };
 
-  if (INITIAL_TRANSACTIONS.length === 0) {
-    return (
-      <AdminEmptyState
-        title="No transactions in this period"
-        description="Choose different dates to see payments."
-      />
-    );
-  }
+  const submitReversal = async () => {
+    if (!revPaymentId || !revReason.trim() || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "request_reversal",
+          paymentId: revPaymentId,
+          reason: revReason.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to request reversal");
+
+      setConfirmRevOpen(false);
+      setRevPaymentId("");
+      setRevReason("");
+      setRevError(null);
+      showAdminToast("Reversal requested", "Logged in payment_reversals and audit_logs.");
+      await refreshPayments();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to request reversal";
+      setRevError(msg);
+      showAdminToast(msg, "error");
+      setConfirmRevOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">
-      {/* Left Column */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
-        {/* 4 KPI Cards */}
-        <section
-          aria-label="Payments summary"
-          className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
-        >
-          <article className="rounded-[14px] border border-[#ebe0c9]/80 bg-white px-4 py-2.5">
-            <p className="text-[11px] text-[#7b7b7b]">Revenue</p>
-            <p className="mt-0.5 text-[22px] leading-[26px] font-semibold text-[#1a1818] tabular-nums">
-              ₹5,86,400
-            </p>
-            <p className="mt-0.5 text-[10.5px] text-[#7b7b7b]">Paid incl. GST · 1–27 Jan</p>
-          </article>
+    <div className="w-full space-y-3.5">
+      {/* Top 4 KPI Cards */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <article className="rounded-[14px] border border-[#ebe0c9]/70 bg-white px-4 py-3.5">
+          <p className="text-[11.5px] text-[#7b7b7b]">Revenue</p>
+          <p className="mt-1 text-[24px] leading-[28px] font-semibold text-[#1a1818] tabular-nums">
+            {data.kpis.revenueFormatted}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7b7b7b]">Paid incl. GST · {data.monthRangeLabel}</p>
+        </article>
 
-          <article className="rounded-[14px] border border-[#ebe0c9]/80 bg-white px-4 py-2.5">
-            <p className="text-[11px] text-[#7b7b7b]">Failed payments</p>
-            <p className="mt-0.5 text-[22px] leading-[26px] font-semibold text-[#dc2626] tabular-nums">
-              3
-            </p>
-            <p className="mt-0.5 text-[10.5px] text-[#7b7b7b]">Last 7 days</p>
-          </article>
-
-          <article className="rounded-[14px] border border-[#ebe0c9]/80 bg-white px-4 py-2.5">
-            <p className="text-[11px] text-[#7b7b7b]">Wallet credits</p>
-            <p className="mt-0.5 text-[22px] leading-[26px] font-semibold text-[#1a1818] tabular-nums">
-              ₹6,850
-            </p>
-            <p className="mt-0.5 text-[10.5px] text-[#7b7b7b]">Issued · 1–27 Jan</p>
-          </article>
-
-          <article className="rounded-[14px] border border-[#ebe0c9]/80 bg-white px-4 py-2.5">
-            <p className="text-[11px] text-[#7b7b7b]">To reconcile</p>
-            <p className="mt-0.5 text-[22px] leading-[26px] font-semibold text-[#b45309] tabular-nums">
-              2
-            </p>
-            <p className="mt-0.5 text-[10.5px] text-[#7b7b7b]">Gateway vs records</p>
-          </article>
-        </section>
-
-        {toast ? (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-[#c7d3bf] bg-[#f1f5ef] px-4 py-1.5 text-[12px] text-[#414c3c]"
+        <article className="rounded-[14px] border border-[#ebe0c9]/70 bg-white px-4 py-3.5">
+          <p className="text-[11.5px] text-[#7b7b7b]">Failed payments</p>
+          <p
+            className={`mt-1 text-[24px] leading-[28px] font-semibold tabular-nums ${
+              data.kpis.failedPaymentsCount > 0 ? "text-[#dc2626]" : "text-[#1a1818]"
+            }`}
           >
-            <span>{toast}</span>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              className="text-[11px] font-medium underline"
-            >
-              Dismiss
-            </button>
-          </div>
-        ) : null}
+            {data.kpis.failedPaymentsCount}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7b7b7b]">Last 7 days</p>
+        </article>
 
-        {/* Main Tabbed Table Card */}
-        <section
-          aria-label="Transactions and reconciliation"
-          className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3"
-        >
-          {/* Tabs + Search */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div role="tablist" aria-label="Payments view" className="flex flex-wrap gap-1.5">
-              {(["Transactions", "Wallet ledger", "Reconciliation"] as const).map((tab) => {
-                const active = activeTab === tab;
-                return (
+        <article className="rounded-[14px] border border-[#ebe0c9]/70 bg-white px-4 py-3.5">
+          <p className="text-[11.5px] text-[#7b7b7b]">Wallet credits</p>
+          <p className="mt-1 text-[24px] leading-[28px] font-semibold text-[#1a1818] tabular-nums">
+            {data.kpis.walletCreditsFormatted}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7b7b7b]">Issued · {data.monthRangeLabel}</p>
+        </article>
+
+        <article className="rounded-[14px] border border-[#ebe0c9]/70 bg-white px-4 py-3.5">
+          <p className="text-[11.5px] text-[#7b7b7b]">To reconcile</p>
+          <p
+            className={`mt-1 text-[24px] leading-[28px] font-semibold tabular-nums ${
+              data.kpis.toReconcileCount > 0 ? "text-[#b45309]" : "text-[#1a1818]"
+            }`}
+          >
+            {data.kpis.toReconcileCount}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7b7b7b]">Gateway vs records</p>
+        </article>
+      </section>
+
+      {/* Main 2-Column Layout */}
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[1fr_320px]">
+        {/* Left Column */}
+        <div className="space-y-3.5">
+          {/* Tabs + Table */}
+          <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="inline-flex rounded-full border border-[#ebe0c9] bg-[#fcfaf6] p-1">
+                {(["Transactions", "Wallet ledger", "Reconciliation"] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
                     onClick={() => setActiveTab(tab)}
-                    className={`rounded-full px-3.5 py-1 text-[11.5px] font-medium transition ${
-                      active
+                    className={`cursor-pointer rounded-full px-3.5 py-1 text-[11.5px] font-medium transition ${
+                      activeTab === tab
                         ? "bg-[#414c3c] text-white"
-                        : "border border-[#d6cfc0] bg-white text-[#1a1818] hover:bg-[#f8f4ec]"
+                        : "text-[#5a6554] hover:text-[#1a1818]"
                     }`}
                   >
                     {tab}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+
+              <input
+                type="search"
+                aria-label="Search name or reference"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name or reference"
+                className="h-9 w-[200px] rounded-xl border border-[#e2ddd0] bg-[#fcfaf6] px-3 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:bg-white focus:outline-none"
+              />
             </div>
 
-            <input
-              type="search"
-              aria-label="Search name or reference"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or reference"
-              className="w-full rounded-xl border border-[#e2ddd0] bg-white px-3 py-1 text-[11.5px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none sm:w-[190px]"
-            />
-          </div>
-
-          <div className="mt-2.5 overflow-x-auto">
-            {activeTab === "Transactions" ? (
-              <table className="w-full min-w-[600px] text-left text-[12.5px]">
-                <thead>
-                  <tr className="border-b border-[#ebe0c9] text-[11px] font-medium text-[#8d887e]">
-                    <th className="pb-2 font-medium">Date</th>
-                    <th className="pb-2 font-medium">Customer</th>
-                    <th className="pb-2 font-medium">Type</th>
-                    <th className="pb-2 font-medium">Gateway ref</th>
-                    <th className="pb-2 font-medium">Method</th>
-                    <th className="pb-2 text-right font-medium">Amount</th>
-                    <th className="pb-2 text-right font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#ebe0c9]/70">
-                  {filteredTx.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-[#fcfaf6]">
-                      <td className="py-2 text-[#7b7b7b]">{tx.date}</td>
-                      <td className="py-2 font-medium text-[#1a1818]">{tx.customer}</td>
-                      <td className="py-2 text-[#5a6554]">{tx.type}</td>
-                      <td className="py-2 text-[#7b7b7b]">{tx.gatewayRef}</td>
-                      <td className="py-2 text-[#5a6554]">{tx.method}</td>
-                      <td className="py-2 text-right font-medium text-[#1a1818] tabular-nums">
-                        {formatInr(tx.amountPaise)}
-                      </td>
-                      <td className="py-2 text-right">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
-                            tx.status === "Paid"
-                              ? "bg-[#dcfce7] text-[#15803d]"
-                              : "bg-[#fee2e2] text-[#dc2626]"
-                          }`}
-                        >
-                          {tx.status}
-                        </span>
-                      </td>
+            <div className="mt-4 overflow-x-auto">
+              {activeTab === "Transactions" ? (
+                filteredTransactions.length === 0 ? (
+                  <AdminEmptyState
+                    title="No payment transactions"
+                    description="Checkout attempts and verified payments will appear here."
+                  />
+                ) : (
+                  <table className="w-full min-w-[600px] text-left text-[12px]">
+                    <thead>
+                      <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
+                        <th className="pb-2">Date</th>
+                        <th className="pb-2">Customer</th>
+                        <th className="pb-2">Type</th>
+                        <th className="pb-2">Gateway ref</th>
+                        <th className="pb-2">Provider</th>
+                        <th className="pb-2 text-right">Amount</th>
+                        <th className="pb-2 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ebe0c9]/70">
+                      {filteredTransactions.slice(0, 20).map((t) => (
+                        <tr key={t.id} className="hover:bg-[#fcfaf6]">
+                          <td className="py-2.5 text-[#7b7b7b]">{t.date}</td>
+                          <td className="py-2.5 font-medium text-[#1a1818]">{t.customer}</td>
+                          <td className="py-2.5 text-[#5a6554]">{t.type}</td>
+                          <td className="py-2.5 font-mono text-[11px] text-[#7b7b7b]">
+                            {t.gatewayRef}
+                          </td>
+                          <td className="py-2.5 text-[#5a6554]">{t.method}</td>
+                          <td className="py-2.5 text-right font-medium text-[#1a1818] tabular-nums">
+                            {formatInr(t.amountPaise)}
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
+                                t.status === "Paid"
+                                  ? "bg-[#dcfce7] text-[#15803d]"
+                                  : t.status === "Failed"
+                                    ? "bg-[#fee2e2] text-[#dc2626]"
+                                    : "bg-[#fef3c7] text-[#b45309]"
+                              }`}
+                            >
+                              {t.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              ) : activeTab === "Wallet ledger" ? (
+                filteredLedger.length === 0 ? (
+                  <AdminEmptyState
+                    title="No wallet entries"
+                    description="Wallet credits and redemptions appear here."
+                  />
+                ) : (
+                  <table className="w-full min-w-[520px] text-left text-[12px]">
+                    <thead>
+                      <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
+                        <th className="pb-2">Date</th>
+                        <th className="pb-2">Customer</th>
+                        <th className="pb-2">Source and reason</th>
+                        <th className="pb-2 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ebe0c9]/70">
+                      {filteredLedger.slice(0, 25).map((l) => (
+                        <tr key={l.id} className="hover:bg-[#fcfaf6]">
+                          <td className="py-2.5 text-[#7b7b7b]">{l.date}</td>
+                          <td className="py-2.5 font-medium text-[#1a1818]">{l.customer}</td>
+                          <td className="py-2.5 text-[#5a6554]">{l.sourceReason}</td>
+                          <td
+                            className={`py-2.5 text-right font-semibold tabular-nums ${
+                              l.deltaPaise >= 0 ? "text-[#15803d]" : "text-[#dc2626]"
+                            }`}
+                          >
+                            {l.deltaPaise >= 0 ? `+ ${formatInr(l.deltaPaise)}` : formatInr(l.deltaPaise)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              ) : data.reconcileQueue.length === 0 ? (
+                <AdminEmptyState
+                  title="All transactions reconciled"
+                  description="No timed-out or pending gateway attempts need reconciliation."
+                />
+              ) : (
+                <table className="w-full min-w-[520px] text-left text-[12px]">
+                  <thead>
+                    <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
+                      <th className="pb-2">Date</th>
+                      <th className="pb-2">Customer</th>
+                      <th className="pb-2">Gateway ref</th>
+                      <th className="pb-2 text-right">Amount</th>
+                      <th className="pb-2 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : activeTab === "Wallet ledger" ? (
-              <table className="w-full min-w-[540px] text-left text-[11.5px]">
+                  </thead>
+                  <tbody className="divide-y divide-[#ebe0c9]/70">
+                    {data.reconcileQueue.map((item) => (
+                      <tr key={item.id}>
+                        <td className="py-2.5 text-[#7b7b7b]">{item.date}</td>
+                        <td className="py-2.5 font-medium text-[#1a1818]">{item.customer}</td>
+                        <td className="py-2.5 font-mono text-[11px] text-[#7b7b7b]">
+                          {item.gatewayRef}
+                        </td>
+                        <td className="py-2.5 text-right font-medium tabular-nums">
+                          {formatInr(item.amountPaise)}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleReconcile(item.id)}
+                            className="cursor-pointer rounded-full bg-[#414c3c] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#343d30] disabled:opacity-50"
+                          >
+                            Mark reconciled
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </section>
+
+          {/* Recent wallet ledger */}
+          <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
+            <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Recent wallet ledger</h2>
+            {data.ledger.length === 0 ? (
+              <p className="mt-3 text-[12px] text-[#7b7b7b]">No wallet ledger entries yet.</p>
+            ) : (
+              <table className="mt-2.5 w-full text-left text-[12px]">
                 <thead>
                   <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
-                    <th className="pb-1.5 font-medium">Date</th>
-                    <th className="pb-1.5 font-medium">Customer</th>
-                    <th className="pb-1.5 font-medium">Source and reason</th>
-                    <th className="pb-1.5 text-right font-medium">Amount</th>
+                    <th className="pb-2">Date</th>
+                    <th className="pb-2">Customer</th>
+                    <th className="pb-2">Source and reason</th>
+                    <th className="pb-2 text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#ebe0c9]/70">
-                  {ledger.map((row) => (
-                    <tr key={row.id}>
-                      <td className="py-2 text-[#7b7b7b]">{row.date}</td>
-                      <td className="py-2 font-medium text-[#1a1818]">{row.customer}</td>
-                      <td className="py-2 text-[#5a6554]">{row.sourceReason}</td>
+                  {data.ledger.slice(0, 5).map((l) => (
+                    <tr key={l.id}>
+                      <td className="py-2 text-[#7b7b7b]">{l.date}</td>
+                      <td className="py-2 font-medium text-[#1a1818]">{l.customer}</td>
+                      <td className="py-2 text-[#5a6554]">{l.sourceReason}</td>
                       <td
                         className={`py-2 text-right font-semibold tabular-nums ${
-                          row.deltaPaise >= 0 ? "text-[#15803d]" : "text-[#1a1818]"
+                          l.deltaPaise >= 0 ? "text-[#15803d]" : "text-[#dc2626]"
                         }`}
                       >
-                        {row.deltaPaise >= 0 ? "+ " : "− "}
-                        {formatInr(row.deltaPaise)}
+                        {l.deltaPaise >= 0 ? `+ ${formatInr(l.deltaPaise)}` : formatInr(l.deltaPaise)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            ) : (
-              <div className="divide-y divide-[#ebe0c9]/70 text-[12px]">
-                {RECONCILIATION_ITEMS.map((item) => (
-                  <div key={item.ref} className="flex items-center justify-between gap-3 py-2.5">
-                    <div>
-                      <p className="font-medium text-[#1a1818]">
-                        {item.customer} · <span className="text-[#7b7b7b]">{item.ref}</span>
-                      </p>
-                      <p className="text-[11px] text-[#b45309]">{item.issue}</p>
-                    </div>
-                    <span className="font-semibold text-[#1a1818] tabular-nums">
-                      {formatInr(item.amountPaise)}
-                    </span>
-                  </div>
-                ))}
-              </div>
             )}
-          </div>
-        </section>
+            <p className="mt-2.5 text-[10.5px] text-[#8d887e]">
+              Balances come only from ledger entries. They cannot be typed over.
+            </p>
+          </section>
+        </div>
 
-        {/* Recent Wallet Ledger Card */}
-        <section
-          aria-label="Recent wallet ledger"
-          className="flex flex-1 flex-col justify-between rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3"
-        >
-          <div>
-            <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Recent wallet ledger</h2>
+        {/* Right Column */}
+        <aside className="space-y-3.5">
+          {/* Wallet adjustment */}
+          <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
+            <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Wallet adjustment</h2>
+            <div className="mt-3 space-y-2.5">
+              <div>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Customer</label>
+                <select
+                  value={selectedCustomer?.id ?? ""}
+                  onChange={(e) => setAdjCustomerId(e.target.value)}
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1.5 text-[12px]"
+                >
+                  {data.customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <table className="mt-2.5 w-full text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-[#ebe0c9] text-[11.5px] font-medium text-[#8d887e]">
-                  <th className="pb-2 font-medium">Date</th>
-                  <th className="pb-2 font-medium">Customer</th>
-                  <th className="pb-2 font-medium">Source and reason</th>
-                  <th className="pb-2 text-right font-medium">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#ebe0c9]/70">
-                {ledger.slice(0, 4).map((row) => (
-                  <tr key={row.id}>
-                    <td className="py-2.5 text-[#7b7b7b]">{row.date}</td>
-                    <td className="py-2.5 font-medium text-[#1a1818]">{row.customer}</td>
-                    <td className="py-2.5 text-[#5a6554]">{row.sourceReason}</td>
-                    <td
-                      className={`py-2.5 text-right font-semibold tabular-nums ${
-                        row.deltaPaise >= 0 ? "text-[#15803d]" : "text-[#1a1818]"
-                      }`}
-                    >
-                      {row.deltaPaise >= 0 ? "+ " : "− "}
-                      {formatInr(row.deltaPaise)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="text-[#7b7b7b]">Current balance</span>
+                <span className="font-semibold text-[#1a1818] tabular-nums">
+                  {formatInr(selectedCustomer?.balancePaise ?? 0)}
+                </span>
+              </div>
 
-          <p className="mt-2 text-[10.5px] text-[#8d887e]">
-            Balances come only from ledger entries. They cannot be typed over.
-          </p>
-        </section>
-      </div>
-
-      {/* Right Column */}
-      <aside
-        aria-label="Wallet adjustment and payment reversal"
-        className="flex w-full shrink-0 flex-col gap-3 lg:w-[390px] xl:w-[420px]"
-      >
-        {/* Wallet Adjustment Card */}
-        <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3.5">
-          <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Wallet adjustment</h2>
-
-          <div className="mt-2 space-y-2">
-            <div>
-              <label htmlFor="adj-cust" className="block text-[10.5px] text-[#7b7b7b]">
-                Customer
-              </label>
-              <select
-                id="adj-cust"
-                value={adjCustomer}
-                onChange={(e) => {
-                  setAdjCustomer(e.target.value);
-                  setAdjError(null);
-                }}
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1.5 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
-              >
-                {Object.keys(CUSTOMER_BASE_BALANCES_PAISE).map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between pt-0.5">
-              <span className="text-[11px] text-[#7b7b7b]">Current balance</span>
-              <span className="text-[16px] font-semibold text-[#1a1818] tabular-nums">
-                {formatInr(currentBalancePaise)}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {(["Add credit", "Deduct"] as const).map((mode) => {
-                const active = adjMode === mode;
-                return (
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { key: "credit", label: "Add credit" },
+                    { key: "debit", label: "Deduct" },
+                  ] as const
+                ).map((d) => (
                   <button
-                    key={mode}
+                    key={d.key}
                     type="button"
-                    onClick={() => {
-                      setAdjMode(mode);
-                      setAdjError(null);
-                    }}
-                    className={`rounded-full py-1.5 text-[11.5px] font-medium transition ${
-                      active
+                    onClick={() => setAdjDirection(d.key)}
+                    className={`cursor-pointer rounded-full py-1.5 text-[11.5px] font-medium transition ${
+                      adjDirection === d.key
                         ? "bg-[#414c3c] text-white"
-                        : "border border-[#d6cfc0] bg-white text-[#1a1818] hover:bg-[#f8f4ec]"
+                        : "border border-[#d6cfc0] bg-white text-[#1a1818]"
                     }`}
                   >
-                    {mode}
+                    {d.label}
                   </button>
-                );
-              })}
-            </div>
+                ))}
+              </div>
 
-            <div>
-              <label htmlFor="adj-amt" className="block text-[10.5px] text-[#7b7b7b]">
-                Amount
-              </label>
-              <div className="relative mt-0.5">
-                <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[12px] text-[#7b7b7b]">
-                  ₹
-                </span>
+              <div>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Amount (₹)</label>
                 <input
-                  id="adj-amt"
-                  type="text"
-                  inputMode="numeric"
-                  value={adjAmountInput}
+                  type="number"
+                  min={1}
+                  value={adjAmount}
                   onChange={(e) => {
-                    setAdjAmountInput(e.target.value.replace(/[^0-9]/g, ""));
+                    setAdjAmount(e.target.value);
                     if (adjError) setAdjError(null);
                   }}
-                  className="w-full rounded-lg border border-[#d6cfc0] py-1.5 pr-2.5 pl-6 text-[12px] text-[#1a1818] tabular-nums focus:border-[#414c3c] focus:outline-none"
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px] tabular-nums"
                 />
               </div>
-            </div>
 
-            <div>
-              <label htmlFor="adj-src" className="block text-[10.5px] text-[#7b7b7b]">
-                Source
-              </label>
-              <input
-                id="adj-src"
-                type="text"
-                value={adjSource}
-                onChange={(e) => setAdjSource(e.target.value)}
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
-              />
-            </div>
+              <div>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Source</label>
+                <select
+                  value={adjSource}
+                  onChange={(e) =>
+                    setAdjSource(e.target.value as "admin_adjustment" | "promotion")
+                  }
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1.5 text-[12px]"
+                >
+                  <option value="admin_adjustment">Approved adjustment</option>
+                  <option value="promotion">Promotion</option>
+                </select>
+              </div>
 
-            <div>
-              <label htmlFor="adj-reason" className="block text-[10.5px] text-[#7b7b7b]">
-                Reason (required)
-              </label>
-              <textarea
-                id="adj-reason"
-                rows={2}
-                value={adjReason}
-                onChange={(e) => {
-                  setAdjReason(e.target.value);
-                  if (adjError) setAdjError(null);
+              <div>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Reason (required)</label>
+                <textarea
+                  rows={2}
+                  value={adjReason}
+                  onChange={(e) => {
+                    setAdjReason(e.target.value);
+                    if (adjError) setAdjError(null);
+                  }}
+                  placeholder="Add a reason for the audit log"
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
+                />
+                {adjError ? (
+                  <p className="mt-1 text-[11px] font-medium text-[#dc2626]">{adjError}</p>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy || !selectedCustomer}
+                onClick={() => {
+                  const rupees = Number.parseInt(adjAmount, 10) || 0;
+                  if (rupees < 1) {
+                    setAdjError("Enter an amount of at least ₹1.");
+                    return;
+                  }
+                  if (!adjReason.trim()) {
+                    setAdjError("A reason is required for the audit log.");
+                    return;
+                  }
+                  setConfirmAdjOpen(true);
                 }}
-                placeholder="Add a reason for the audit log"
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="adj-limit" className="block text-[10.5px] text-[#7b7b7b]">
-                Second approval above
-              </label>
-              <input
-                id="adj-limit"
-                type="text"
-                value={secondApprovalAbove}
-                onChange={(e) => setSecondApprovalAbove(e.target.value)}
-                placeholder="Limit not set"
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-              />
-            </div>
-
-            {adjError ? (
-              <p role="alert" className="text-[11px] font-medium text-[#dc2626]">
-                {adjError}
-              </p>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={handleSubmitAdjustment}
-              className="mt-1 w-full rounded-full bg-[#414c3c] py-2 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
-            >
-              Submit for approval
-            </button>
-          </div>
-        </section>
-
-        {/* Payment Reversal Card */}
-        <section className="flex flex-1 flex-col justify-between rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3.5">
-          <div className="space-y-2">
-            <div>
-              <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Payment reversal</h2>
-              <p className="mt-0.5 text-[10.5px] leading-[14px] text-[#7b7b7b]">
-                For duplicate or failed-processing payments only. Cancellations are credited to the
-                wallet.
-              </p>
-            </div>
-
-            <div>
-              <label htmlFor="rev-ref" className="block text-[10.5px] text-[#7b7b7b]">
-                Gateway reference
-              </label>
-              <select
-                id="rev-ref"
-                value={revRef}
-                onChange={(e) => {
-                  setRevRef(e.target.value);
-                  if (revError) setRevError(null);
-                }}
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1.5 text-[12px] text-[#5a6554] focus:border-[#414c3c] focus:outline-none"
+                className="w-full cursor-pointer rounded-full bg-[#414c3c] py-2 text-[12px] font-medium text-white transition hover:bg-[#343d30] disabled:opacity-50"
               >
-                <option value="">Select a transaction</option>
-                {INITIAL_TRANSACTIONS.map((tx) => (
-                  <option key={tx.id} value={tx.gatewayRef}>
-                    {tx.gatewayRef} ({tx.customer})
-                  </option>
-                ))}
-              </select>
+                Post wallet adjustment
+              </button>
             </div>
+          </section>
 
-            <div>
-              <label htmlFor="rev-reason" className="block text-[10.5px] text-[#7b7b7b]">
-                Reason (required)
-              </label>
-              <input
-                id="rev-reason"
-                type="text"
-                value={revReason}
-                onChange={(e) => {
-                  setRevReason(e.target.value);
-                  if (revError) setRevError(null);
+          {/* Payment reversal */}
+          <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
+            <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Payment reversal</h2>
+            <p className="mt-0.5 text-[10.5px] text-[#7b7b7b]">
+              For duplicate or failed-processing payments only. Cancellations are credited to the
+              wallet.
+            </p>
+            <div className="mt-3 space-y-2.5">
+              <div>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Gateway reference</label>
+                <select
+                  value={revPaymentId}
+                  onChange={(e) => {
+                    setRevPaymentId(e.target.value);
+                    if (revError) setRevError(null);
+                  }}
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1.5 text-[12px]"
+                >
+                  <option value="">Select a transaction</option>
+                  {paidTransactions.map((t) => (
+                    <option key={t.id} value={t.paymentId!}>
+                      {t.gatewayRef} · {t.customer} ({formatInr(t.amountPaise)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Reason (required)</label>
+                <input
+                  type="text"
+                  value={revReason}
+                  onChange={(e) => {
+                    setRevReason(e.target.value);
+                    if (revError) setRevError(null);
+                  }}
+                  placeholder="Add a reason"
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
+                />
+                {revError ? (
+                  <p className="mt-1 text-[11px] font-medium text-[#dc2626]">{revError}</p>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (!revPaymentId) {
+                    setRevError("Select a paid transaction first.");
+                    return;
+                  }
+                  if (!revReason.trim()) {
+                    setRevError("A reason is required for payment reversal.");
+                    return;
+                  }
+                  setConfirmRevOpen(true);
                 }}
-                placeholder="Add a reason"
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-              />
+                className="w-full cursor-pointer rounded-full border border-[#dc2626] bg-white py-2 text-[12px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2] disabled:opacity-50"
+              >
+                Request reversal
+              </button>
             </div>
+          </section>
+        </aside>
+      </div>
 
-            {revError ? (
-              <p role="alert" className="text-[11px] font-medium text-[#dc2626]">
-                {revError}
-              </p>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleRequestReversal}
-            className="mt-2.5 w-full rounded-full border border-[#dc2626] bg-white py-2 text-[12px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2]"
-          >
-            Request reversal
-          </button>
-        </section>
-      </aside>
-
-      {/* Popup - Wallet adjustment */}
+      {/* Confirm Wallet Adjustment */}
       <ConfirmModal
-        open={confirmKind === "adjustment"}
-        title="Send this adjustment for approval?"
-        description={`${adjCustomer}'s wallet balance does not change until another permitted person approves it.`}
-        requireReason
-        reasonLabel="Reason (required)"
-        reasonPlaceholder="Why is this adjustment needed?"
-        reasonValue={adjReason}
-        onReasonChange={(val) => {
-          setAdjReason(val);
-          if (modalError) setModalError(null);
-        }}
-        errorMessage={modalError}
+        open={confirmAdjOpen && Boolean(selectedCustomer)}
+        title={`Confirm wallet ${adjDirection}?`}
+        description={`Post ${adjDirection} of ₹${adjAmount} to ${selectedCustomer?.name ?? "customer"}'s append-only wallet ledger.`}
         cancelLabel="Cancel"
-        confirmLabel="Submit"
+        confirmLabel={busy ? "Posting..." : "Post entry"}
         variant="primary"
         onCancel={() => {
-          setConfirmKind(null);
-          setModalError(null);
+          if (!busy) setConfirmAdjOpen(false);
         }}
-        onConfirm={executeAdjustment}
+        onConfirm={() => void submitWalletAdjustment()}
       />
 
-      {/* Popup - Payment reversal */}
+      {/* Confirm Reversal */}
       <ConfirmModal
-        open={confirmKind === "reversal"}
-        title="Request this reversal?"
-        description="Use this only for duplicate or failed-processing payments. It needs approval before money moves."
-        requireReason
-        reasonLabel="Reason (required)"
-        reasonPlaceholder="What went wrong?"
-        reasonValue={revReason}
-        onReasonChange={(val) => {
-          setRevReason(val);
-          if (modalError) setModalError(null);
-        }}
-        errorMessage={modalError}
+        open={confirmRevOpen}
+        title="Request payment reversal?"
+        description="Creates a pending payment_reversals record and logs the request in the audit log."
         cancelLabel="Cancel"
-        confirmLabel="Request reversal"
+        confirmLabel={busy ? "Submitting..." : "Request reversal"}
         variant="danger"
         onCancel={() => {
-          setConfirmKind(null);
-          setModalError(null);
+          if (!busy) setConfirmRevOpen(false);
         }}
-        onConfirm={executeReversal}
+        onConfirm={() => void submitReversal()}
       />
     </div>
   );

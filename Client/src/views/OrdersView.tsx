@@ -103,55 +103,6 @@ function StepIcon({ index }: { index: number }) {
   );
 }
 
-const DEMO_PAST_ORDERS: Array<{
-  id: string;
-  mealName: string;
-  status: "delivered" | "skipped";
-  dateText: string;
-  orderCode: string;
-  weekGroup: "this_week" | "last_week";
-  initialRating: number;
-  showRateButton?: boolean;
-}> = [
-  {
-    id: "demo-past-1",
-    mealName: "Egg Burrito Bowl",
-    status: "delivered",
-    dateText: "10 Jan, 1:12 PM",
-    orderCode: "#DD21441398",
-    weekGroup: "this_week",
-    initialRating: 0,
-    showRateButton: true,
-  },
-  {
-    id: "demo-past-2",
-    mealName: "Stuffed Paneer",
-    status: "delivered",
-    dateText: "9 Jan, 12:48 PM",
-    orderCode: "#DD21441377",
-    weekGroup: "this_week",
-    initialRating: 0,
-  },
-  {
-    id: "demo-past-3",
-    mealName: "Paneer Biryani",
-    status: "delivered",
-    dateText: "3 Jan, 1:05 PM",
-    orderCode: "#DD21441302",
-    weekGroup: "last_week",
-    initialRating: 4,
-  },
-  {
-    id: "demo-past-4",
-    mealName: "Egg Burrito Bowl",
-    status: "skipped",
-    dateText: "2 Jan",
-    orderCode: "#DD21441288",
-    weekGroup: "last_week",
-    initialRating: 0,
-  },
-];
-
 export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps) {
   const [activeTab, setActiveTab] = useState<"regular" | "past">("regular");
   const [ratings, setRatings] = useState<Record<string, number>>(initialRatings);
@@ -160,6 +111,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
     mealName: string;
     dateText: string;
     mealId?: string | null;
+    imageUrl?: string | null;
   } | null>(null);
   const [draftStars, setDraftStars] = useState(4);
   const [draftTags, setDraftTags] = useState<string[]>(["Good portion"]);
@@ -183,139 +135,40 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
     return !Number.isNaN(t) && nowMs - t > sevenDaysMs;
   });
 
-  const hasRealDelivered = pastOrders.some((o) => o.status === "delivered");
-  const fallbackOrderId = initialData.orders[0]?.id ?? "";
-
   function openRateModal(
     id: string,
     mealName: string,
     dateText: string,
     existingStars = 4,
-    mealId?: string | null
+    mealId?: string | null,
+    imageUrl?: string | null
   ) {
     setDraftStars(existingStars > 0 ? existingStars : 4);
     setDraftTags(["Good portion"]);
     setDraftComment("");
-    setRateModalTarget({ id, mealName, dateText, mealId });
+    setRateModalTarget({ id, mealName, dateText, mealId, imageUrl });
   }
 
   async function handleSubmitRating() {
     if (!rateModalTarget) return;
     const target = rateModalTarget;
-    if (!target.id.startsWith("demo-")) {
-      setSubmittingRating(true);
-      try {
-        await fetch(`/api/orders/${target.id}/rate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            stars: draftStars,
-            tags: draftTags,
-            comment: draftComment.trim() || undefined,
-            mealId: target.mealId ?? null,
-          }),
-        });
-      } finally {
-        setSubmittingRating(false);
-      }
+    setSubmittingRating(true);
+    try {
+      await fetch(`/api/orders/${target.id}/rate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          stars: draftStars,
+          tags: draftTags,
+          comment: draftComment.trim() || undefined,
+          mealId: target.mealId ?? null,
+        }),
+      });
+    } finally {
+      setSubmittingRating(false);
     }
     setRatings((prev) => ({ ...prev, [target.id]: draftStars }));
     setRateModalTarget(null);
-  }
-
-  function renderDemoPastOrderCard(item: (typeof DEMO_PAST_ORDERS)[number]) {
-    const currentRating = ratings[item.id] ?? item.initialRating;
-    const isRatingOpen = !item.showRateButton || currentRating > 0;
-    const isSkipped = item.status === "skipped";
-
-    return (
-      <article
-        key={item.id}
-        className="space-y-3 rounded-[14px] border border-[#ebe0c9] bg-white px-4 py-3.5"
-      >
-        <div className="flex items-start gap-3">
-          <div className="relative h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[10px] bg-[#f8f4ec]">
-            <Image
-              src={getMealImage(item.mealName)}
-              alt={item.mealName}
-              fill
-              unoptimized
-              className="object-cover"
-            />
-          </div>
-          <div className="flex-1 space-y-0.5">
-            <p className="text-[15px] leading-[20px] font-medium text-[#1a1818]">
-              {item.mealName}
-            </p>
-            <p className="flex items-center gap-1.5 text-[12px] leading-[16px] text-[#7b7b7b]">
-              {isSkipped ? (
-                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                  <rect x="2.5" y="3" width="11" height="10.5" rx="1.5" />
-                  <path d="M5.5 1.8v2.4M10.5 1.8v2.4M2.5 6h11" strokeLinecap="round" />
-                </svg>
-              ) : (
-                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                  <circle cx="8" cy="8" r="6" />
-                  <path d="m5.5 8.2 1.7 1.7 3.3-3.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
-              <span>
-                {isSkipped ? "Skipped" : "Delivered"} · {item.dateText}
-              </span>
-            </p>
-            <span className="mt-0.5 inline-block rounded-[4px] bg-[#f2f5f1] px-2 py-0.5 text-[10px] font-medium text-[#414c3c]">
-              Order {item.orderCode}
-            </span>
-          </div>
-        </div>
-
-        {!isSkipped ? (
-          <div className="flex items-center justify-between border-t border-[#ebe0c9] pt-3">
-            {!isRatingOpen ? (
-              <button
-                type="button"
-                onClick={() => openRateModal(item.id, item.mealName, item.dateText, currentRating)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#353f31]"
-              >
-                <span>Rate Meal</span>
-                <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                  <path d="m8 2.2 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 10.9l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5L8 2.2Z" strokeLinejoin="round" />
-                </svg>
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[12px] text-[#7b7b7b]">You rated</span>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    aria-label={`Rate ${star} stars`}
-                    onClick={() =>
-                      setRatings((prev) => ({ ...prev, [item.id]: star }))
-                    }
-                    className={`cursor-pointer text-[14px] transition ${
-                      star <= currentRating ? "text-[#414c3c]" : "text-[#7b7b7b]/50"
-                    }`}
-                  >
-                    {star <= currentRating ? "★" : "☆"}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Link
-              href={fallbackOrderId ? `/orders/${fallbackOrderId}` : "/dashboard"}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1a1818]/30 px-3.5 py-1.5 text-[12px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
-            >
-              <span>Get Help</span>
-              <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                <circle cx="8" cy="8" r="6" />
-                <path d="M6.7 6.5a1.4 1.4 0 0 1 2.7.5c0 .9-1.4 1.2-1.4 2M8 11.4h.01" strokeLinecap="round" />
-              </svg>
-            </Link>
-          </div>
-        ) : null}
-      </article>
-    );
   }
 
   function renderPastOrderCard(order: DashboardBundle["orders"][number]) {
@@ -332,7 +185,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
         <div className="flex items-start gap-3">
           <div className="relative h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[10px] bg-[#f8f4ec]">
             <Image
-              src={getMealImage(order.meal?.name)}
+              src={order.meal?.imageUrl ?? getMealImage(order.meal?.name)}
               alt={order.meal?.name ?? "Meal"}
               fill
               unoptimized
@@ -341,7 +194,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
           </div>
           <div className="flex-1 space-y-0.5">
             <p className="text-[15px] leading-[20px] font-medium text-[#1a1818]">
-              {order.meal?.name ?? "Egg Burrito Bowl"}
+              {order.meal?.name ?? "Selected Meal"}
             </p>
             <p className="flex items-center gap-1.5 text-[12px] leading-[16px] capitalize text-[#7b7b7b]">
               {isSkipped ? (
@@ -373,10 +226,11 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
                 onClick={() =>
                   openRateModal(
                     order.id,
-                    order.meal?.name ?? "Egg Burrito Bowl",
+                    order.meal?.name ?? "Selected Meal",
                     formatShortDate(order.serviceDate),
                     currentRating,
-                    order.meal?.id ?? null
+                    order.meal?.id ?? null,
+                    order.meal?.imageUrl ?? null
                   )
                 }
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#353f31]"
@@ -481,7 +335,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
         {activeTab === "regular" ? (
           activeOrders.length > 0 ? (
             <section className="mx-auto max-w-[460px] space-y-6">
-            {activeOrders.map((order) => {
+            {activeOrders.map((order, orderIndex) => {
               const progress = getOrderProgress(order.status);
               const progressPct =
                 progress.step <= 1 ? 15 : progress.step === 2 ? 45 : progress.step === 3 ? 78 : 100;
@@ -495,9 +349,10 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
                   <Link href={`/orders/${order.id}`} className="block">
                     <div className="relative h-[220px] w-full overflow-hidden rounded-[10px] bg-[#f8f4ec]">
                       <Image
-                        src="/images/cuisine-indian.png"
+                        src={order.meal?.imageUrl ?? getMealImage(order.meal?.name)}
                         alt={order.meal?.name ?? "Meal order"}
                         fill
+                        loading={orderIndex === 0 ? "eager" : undefined}
                         unoptimized
                         className="object-cover"
                       />
@@ -507,7 +362,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <h1 className="text-[24px] leading-[30px] font-medium text-[#1a1818]">
-                        {order.meal?.name ?? "Paneer Biryani"}
+                        {order.meal?.name ?? "Selected Meal"}
                       </h1>
                       <Link
                         href={`/orders/${order.id}`}
@@ -583,35 +438,33 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
               />
             </div>
           )
-        ) : (
+        ) : pastOrders.length > 0 ? (
           <div className="space-y-6">
-            {(thisWeekOrders.length > 0 || !hasRealDelivered) ? (
+            {thisWeekOrders.length > 0 ? (
               <section className="space-y-3">
                 <h2 className="text-[13px] font-medium text-[#7b7b7b]">This week</h2>
                 <div className="space-y-3">
                   {thisWeekOrders.map((order) => renderPastOrderCard(order))}
-                  {!hasRealDelivered
-                    ? DEMO_PAST_ORDERS.filter((d) => d.weekGroup === "this_week").map((d) =>
-                        renderDemoPastOrderCard(d)
-                      )
-                    : null}
                 </div>
               </section>
             ) : null}
 
-            {(lastWeekOrders.length > 0 || !hasRealDelivered) ? (
+            {lastWeekOrders.length > 0 ? (
               <section className="space-y-3">
                 <h2 className="text-[13px] font-medium text-[#7b7b7b]">Last week</h2>
                 <div className="space-y-3">
                   {lastWeekOrders.map((order) => renderPastOrderCard(order))}
-                  {!hasRealDelivered
-                    ? DEMO_PAST_ORDERS.filter((d) => d.weekGroup === "last_week").map((d) =>
-                        renderDemoPastOrderCard(d)
-                      )
-                    : null}
                 </div>
               </section>
             ) : null}
+          </div>
+        ) : (
+          <div className="mx-auto max-w-[460px]">
+            <EmptyState
+              icon="orders"
+              title="No past orders yet"
+              description="Delivered, skipped, and cancelled meals will appear here."
+            />
           </div>
         )}
       </div>
@@ -629,7 +482,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
             <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#d6d3cb] sm:hidden" />
             <div className="relative mx-auto h-14 w-14 overflow-hidden rounded-full bg-[#f8f4ec]">
               <Image
-                src={getMealImage(rateModalTarget.mealName)}
+                src={rateModalTarget.imageUrl ?? getMealImage(rateModalTarget.mealName)}
                 alt={rateModalTarget.mealName}
                 fill
                 unoptimized

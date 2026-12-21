@@ -1,145 +1,24 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { showAdminToast } from "@/components/AdminToast";
 import { AdminEmptyState } from "@/components/AdminEmptyState";
+import { useAdminShell } from "@/components/AdminOutletContext";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type {
+  DeliveryGroupDto,
+  DeliveryPageDataDto,
+  DeliveryUiStatus,
+} from "@/services/delivery.service";
 
-type DeliveryStatus = "Ready" | "Dispatched" | "Failed" | "Delivered";
-
-interface StatusHistoryItem {
-  label: string;
-  time: string;
-  tone: "green" | "red";
-}
-
-interface DeliveryGroup {
-  id: string;
-  orderId: string;
-  customer: string;
-  area: string;
-  mealsSummary: string;
-  slot: "Breakfast" | "Lunch";
-  mode: "Separate" | "Consolidated";
-  bookingRef: string;
-  status: DeliveryStatus;
-  ticketId?: string;
-  history: StatusHistoryItem[];
-}
-
-const INITIAL_GROUPS: DeliveryGroup[] = [
-  {
-    id: "DG-5102",
-    orderId: "O-27102",
-    customer: "Ashish Sharma",
-    area: "HSR Layout",
-    mealsSummary: "Lunch · 1 meal",
-    slot: "Lunch",
-    mode: "Separate",
-    bookingRef: "Not booked",
-    status: "Ready",
-    history: [{ label: "Prepared and ready to book", time: "10:45 AM", tone: "green" }],
-  },
-  {
-    id: "DG-5103",
-    orderId: "O-27103",
-    customer: "Meera Das",
-    area: "HSR Layout",
-    mealsSummary: "Lunch · 1 meal",
-    slot: "Lunch",
-    mode: "Consolidated",
-    bookingRef: "Not booked",
-    status: "Ready",
-    history: [{ label: "Prepared and ready to book", time: "10:50 AM", tone: "green" }],
-  },
-  {
-    id: "DG-5104",
-    orderId: "O-27104",
-    customer: "Priyanka Bose",
-    area: "HSR Layout",
-    mealsSummary: "Lunch · 1 meal",
-    slot: "Lunch",
-    mode: "Separate",
-    bookingRef: "demo-7741",
-    status: "Dispatched",
-    history: [
-      { label: "Booked · demo-7741", time: "11:10 AM", tone: "green" },
-      { label: "Dispatched from HSR Layout", time: "11:25 AM", tone: "green" },
-    ],
-  },
-  {
-    id: "DG-5105",
-    orderId: "O-27105",
-    customer: "Farhan Ali",
-    area: "Bellandur",
-    mealsSummary: "Lunch · 2 meals",
-    slot: "Lunch",
-    mode: "Consolidated",
-    bookingRef: "demo-7742",
-    status: "Dispatched",
-    history: [
-      { label: "Booked · demo-7742", time: "11:12 AM", tone: "green" },
-      { label: "Dispatched from HSR Layout", time: "11:28 AM", tone: "green" },
-    ],
-  },
-  {
-    id: "DG-5058",
-    orderId: "O-27058",
-    customer: "Vikram Iyer",
-    area: "Koramangala",
-    mealsSummary: "Breakfast · 1 meal",
-    slot: "Breakfast",
-    mode: "Separate",
-    bookingRef: "demo-7702",
-    status: "Failed",
-    ticketId: "T-318",
-    history: [
-      { label: "Booked · demo-7702", time: "6:12 AM", tone: "green" },
-      { label: "Dispatched from HSR Layout", time: "6:40 AM", tone: "green" },
-      { label: "Delivery failed", time: "9:05 AM", tone: "red" },
-      { label: "Ticket assigned to Priya Nair", time: "9:25 AM", tone: "green" },
-    ],
-  },
-  {
-    id: "DG-5057",
-    orderId: "O-27057",
-    customer: "Divya Pillai",
-    area: "Bellandur",
-    mealsSummary: "Breakfast · 1 meal",
-    slot: "Breakfast",
-    mode: "Separate",
-    bookingRef: "demo-7701",
-    status: "Dispatched",
-    history: [
-      { label: "Booked · demo-7701", time: "6:10 AM", tone: "green" },
-      { label: "Dispatched from HSR Layout", time: "6:38 AM", tone: "green" },
-    ],
-  },
-  {
-    id: "DG-5041",
-    orderId: "O-27041",
-    customer: "Anil George",
-    area: "BTM Layout",
-    mealsSummary: "Breakfast · 1 meal",
-    slot: "Breakfast",
-    mode: "Separate",
-    bookingRef: "demo-7690",
-    status: "Delivered",
-    history: [
-      { label: "Booked · demo-7690", time: "6:05 AM", tone: "green" },
-      { label: "Dispatched from HSR Layout", time: "6:30 AM", tone: "green" },
-      { label: "Delivered (provider confirmed)", time: "7:14 AM", tone: "green" },
-    ],
-  },
-];
-
-function deliveryStatusClass(status: DeliveryStatus): string {
+function statusPillClass(status: DeliveryUiStatus): string {
   switch (status) {
     case "Ready":
       return "bg-[#fef3c7] text-[#b45309]";
     case "Dispatched":
-      return "bg-[#e2e573] text-[#1a1818]";
+      return "bg-[#eff4b8] text-[#414c3c]";
     case "Failed":
       return "bg-[#fee2e2] text-[#dc2626]";
     case "Delivered":
@@ -147,526 +26,662 @@ function deliveryStatusClass(status: DeliveryStatus): string {
   }
 }
 
-export function DeliveryView() {
-  const [groups, setGroups] = useState<DeliveryGroup[]>(INITIAL_GROUPS);
-  const [slotFilter, setSlotFilter] = useState<string>("All slots");
-  const [areaFilter, setAreaFilter] = useState<string>("All");
-  const [statusFilter, setStatusFilter] = useState<string>("All");
-  const [selectedId, setSelectedId] = useState<string>("DG-5058");
+interface DeliveryViewProps {
+  initialData: DeliveryPageDataDto;
+}
 
-  const [carrier, setCarrier] = useState<string>("");
-  const [carrierRef, setCarrierRef] = useState<string>("");
-  const [manualReason, setManualReason] = useState<string>("");
+export function DeliveryView({ initialData }: DeliveryViewProps) {
+  const { selectedOutletId } = useAdminShell();
+  const [data, setData] = useState<DeliveryPageDataDto>(initialData);
+  const [serviceDate, setServiceDate] = useState(initialData.serviceDate);
+  const [slotFilter, setSlotFilter] = useState("All");
+  const [areaFilter, setAreaFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => initialData.groups[0]?.id ?? null,
+  );
+  const [busy, setBusy] = useState(false);
+
+  // Manual fallback state
+  const [carrier, setCarrier] = useState("");
+  const [carrierRef, setCarrierRef] = useState("");
+  const [manualReason, setManualReason] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [showManualModal, setShowManualModal] = useState<boolean>(false);
-  const [modalError, setModalError] = useState<string | null>(null);
+  const [confirmManualOpen, setConfirmManualOpen] = useState(false);
+  const [inspectedGroup, setInspectedGroup] = useState<DeliveryGroupDto | null>(null);
+  const isFirstRender = useRef(true);
 
-  const filtered = useMemo(() => {
-    return groups.filter((g) => {
-      if (slotFilter !== "All slots" && g.slot !== slotFilter) return false;
+  const fetchDelivery = useCallback(async (dateStr: string, outletId: string) => {
+    try {
+      const params = new URLSearchParams();
+      if (dateStr) params.set("date", dateStr);
+      if (outletId && outletId !== "all") params.set("outletId", outletId);
+      const res = await fetch(`/api/delivery?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as DeliveryPageDataDto;
+      setData(json);
+    } catch {
+      // Ignore transient errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      if (selectedOutletId === "all") return;
+    }
+    void fetchDelivery(serviceDate, selectedOutletId);
+  }, [serviceDate, selectedOutletId, fetchDelivery]);
+
+  useEffect(() => {
+    let channel: ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]> | null =
+      null;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const handleRealtime = () => {
+        void fetchDelivery(serviceDate, selectedOutletId);
+      };
+      channel = supabase
+        .channel("admin-delivery-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "delivery_groups" }, handleRealtime)
+        .on("postgres_changes", { event: "*", schema: "public", table: "delivery_bookings" }, handleRealtime)
+        .subscribe();
+    } catch {
+      // Ignore realtime init errors
+    }
+    return () => {
+      if (channel) {
+        try {
+          const supabase = createSupabaseBrowserClient();
+          void supabase.removeChannel(channel);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+  }, [serviceDate, selectedOutletId, fetchDelivery]);
+
+  const areaOptions = useMemo(
+    () => ["All", ...Array.from(new Set(data.groups.map((g) => g.area))).sort()],
+    [data.groups],
+  );
+
+  const filteredGroups = useMemo(() => {
+    return data.groups.filter((g) => {
+      if (slotFilter !== "All" && g.slot !== slotFilter) return false;
       if (areaFilter !== "All" && g.area !== areaFilter) return false;
       if (statusFilter !== "All" && g.status !== statusFilter) return false;
       return true;
     });
-  }, [groups, slotFilter, areaFilter, statusFilter]);
+  }, [data.groups, slotFilter, areaFilter, statusFilter]);
 
-  const selected = useMemo(() => {
-    const match = groups.find((g) => g.id === selectedId);
-    return match ?? filtered[0] ?? groups[0] ?? null;
-  }, [groups, filtered, selectedId]);
+  const counts = useMemo(
+    () => ({
+      ready: filteredGroups.filter((g) => g.status === "Ready").length,
+      dispatched: filteredGroups.filter((g) => g.status === "Dispatched").length,
+      delivered: filteredGroups.filter((g) => g.status === "Delivered").length,
+      failed: filteredGroups.filter((g) => g.status === "Failed").length,
+    }),
+    [filteredGroups],
+  );
 
-  const handleBookOrRetry = (group: DeliveryGroup) => {
-    const newRef = `demo-${7750 + groups.indexOf(group)}`;
-    setGroups((prev) =>
-      prev.map((g) =>
-        g.id === group.id
-          ? {
-              ...g,
-              bookingRef: newRef,
-              status: "Dispatched",
-              history: [
-                ...g.history,
-                { label: `Re-booked · ${newRef}`, time: "Just now", tone: "green" },
-              ],
-            }
-          : g,
-      ),
-    );
-    setSelectedId(group.id);
-    showAdminToast(
-      "Booking request sent",
-      "Waiting for the delivery partner to confirm.",
-    );
-    setToast(`Booked ${group.id} (${group.customer}) with sample ref ${newRef}.`);
+  const selectedGroup: DeliveryGroupDto | null = useMemo(() => {
+    if (filteredGroups.length === 0) return null;
+    return filteredGroups.find((g) => g.id === selectedId) ?? filteredGroups[0] ?? null;
+  }, [filteredGroups, selectedId]);
+
+  const postDeliveryAction = async (
+    payload: Record<string, unknown>,
+    successTitle: string,
+  ) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/delivery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Delivery action failed");
+      showAdminToast(successTitle, "Synced with Supabase.");
+      await fetchDelivery(serviceDate, selectedOutletId);
+    } catch (err) {
+      showAdminToast(err instanceof Error ? err.message : "Action failed", "error");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleManualDelivery = () => {
-    if (!selected) return;
-    if (!carrier.trim() || !carrierRef.trim()) {
-      setManualError("Carrier and reference are required for manual delivery.");
+  const handleDownloadManifest = () => {
+    if (filteredGroups.length === 0) {
+      showAdminToast("No delivery groups", "Nothing to export for this date.");
       return;
     }
-    setManualError(null);
-    setModalError(null);
-    setShowManualModal(true);
+    const headers = ["Group", "Order", "Customer", "Area", "Meals", "Mode", "Booking Ref", "Status"];
+    const rows = filteredGroups.map((g) => [
+      g.displayCode,
+      g.orderCode,
+      g.customer,
+      g.area,
+      g.mealsSummary,
+      g.mode,
+      g.bookingRef,
+      g.status,
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `drdiet-delivery-${serviceDate}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showAdminToast("Manifest downloaded", `${filteredGroups.length} delivery groups exported.`);
   };
-
-  const executeManualDelivery = () => {
-    if (!selected) return;
-    if (!manualReason.trim()) {
-      setModalError("A reason is required for audited manual delivery.");
-      return;
-    }
-    setGroups((prev) =>
-      prev.map((g) =>
-        g.id === selected.id
-          ? {
-              ...g,
-              bookingRef: carrierRef.trim(),
-              status: "Delivered",
-              history: [
-                ...g.history,
-                {
-                  label: `Manual delivery via ${carrier.trim()} (${manualReason.trim()})`,
-                  time: "Just now",
-                  tone: "green",
-                },
-              ],
-            }
-          : g,
-      ),
-    );
-    setShowManualModal(false);
-    setModalError(null);
-    showAdminToast(
-      "Delivery recorded",
-      "Saved as a manual entry in the audit log.",
-    );
-    setToast(`Recorded audited manual delivery for ${selected.id}.`);
-    setCarrier("");
-    setCarrierRef("");
-    setManualReason("");
-    setManualError(null);
-  };
-
-  if (groups.length === 0) {
-    return (
-      <AdminEmptyState
-        title="No deliveries for this day"
-        description="Deliveries appear after orders are prepared."
-      />
-    );
-  }
 
   return (
-    <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">
-      {/* Left Column */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-[#414c3c] px-4 py-1.5 text-[11.5px] font-medium text-white">
-            Today, 27 Jan
-          </span>
+    <div className="w-full space-y-3.5">
+      {/* Top Filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="date"
+          aria-label="Service date"
+          value={serviceDate}
+          onChange={(e) => setServiceDate(e.target.value)}
+          className="h-9 rounded-full border border-[#d6cfc0] bg-white px-3.5 text-[12px] font-medium text-[#1a1818]"
+        />
 
-          <div className="relative">
-            <select
-              aria-label="Filter by slot"
-              value={slotFilter}
-              onChange={(e) => setSlotFilter(e.target.value)}
-              className="cursor-pointer appearance-none rounded-full border border-[#d6cfc0] bg-white py-1.5 pr-7 pl-3.5 text-[11.5px] font-medium text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
-            >
-              <option value="All slots">All slots</option>
-              <option value="Breakfast">Breakfast</option>
-              <option value="Lunch">Lunch</option>
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[9px] text-[#5a6554]">
-              ▾
-            </span>
-          </div>
-
-          <div className="relative">
-            <select
-              aria-label="Filter by area"
-              value={areaFilter}
-              onChange={(e) => setAreaFilter(e.target.value)}
-              className="cursor-pointer appearance-none rounded-full border border-[#d6cfc0] bg-white py-1.5 pr-7 pl-3.5 text-[11.5px] font-medium text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
-            >
-              <option value="All">Area</option>
-              <option value="HSR Layout">HSR Layout</option>
-              <option value="Bellandur">Bellandur</option>
-              <option value="Koramangala">Koramangala</option>
-              <option value="BTM Layout">BTM Layout</option>
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[9px] text-[#5a6554]">
-              ▾
-            </span>
-          </div>
-
-          <div className="relative">
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="cursor-pointer appearance-none rounded-full border border-[#d6cfc0] bg-white py-1.5 pr-7 pl-3.5 text-[11.5px] font-medium text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
-            >
-              <option value="All">Status</option>
-              <option value="Ready">Ready</option>
-              <option value="Dispatched">Dispatched</option>
-              <option value="Failed">Failed</option>
-              <option value="Delivered">Delivered</option>
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[9px] text-[#5a6554]">
-              ▾
-            </span>
-          </div>
-        </div>
-
-        {/* 4 KPI Cards */}
-        <section
-          aria-label="Delivery summary"
-          className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
+        <select
+          aria-label="Filter by slot"
+          value={slotFilter}
+          onChange={(e) => setSlotFilter(e.target.value)}
+          className="h-9 cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-3.5 text-[12px] font-medium text-[#1a1818]"
         >
-          {[
-            { label: "Ready to book", value: 22, isRed: false },
-            { label: "Dispatched", value: 31, isRed: false },
-            { label: "Delivered", value: 50, isRed: false },
-            { label: "Failed", value: 1, isRed: true },
-          ].map((kpi) => (
-            <article
-              key={kpi.label}
-              className="rounded-[14px] border border-[#ebe0c9]/80 bg-white px-4 py-2.5"
-            >
-              <p className="text-[11px] text-[#7b7b7b]">{kpi.label}</p>
-              <p
-                className={`mt-0.5 text-[22px] leading-[26px] font-semibold tabular-nums ${
-                  kpi.isRed ? "text-[#dc2626]" : "text-[#1a1818]"
-                }`}
-              >
-                {kpi.value}
-              </p>
-            </article>
+          <option value="All">All slots</option>
+          <option value="Breakfast">Breakfast</option>
+          <option value="Lunch">Lunch</option>
+          <option value="Dinner">Dinner</option>
+        </select>
+
+        <select
+          aria-label="Filter by area"
+          value={areaFilter}
+          onChange={(e) => setAreaFilter(e.target.value)}
+          className="h-9 cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-3.5 text-[12px] font-medium text-[#1a1818]"
+        >
+          {areaOptions.map((a) => (
+            <option key={a} value={a}>
+              {a === "All" ? "Area" : a}
+            </option>
           ))}
-        </section>
+        </select>
 
-        {toast ? (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-[#c7d3bf] bg-[#f1f5ef] px-4 py-1.5 text-[12px] text-[#414c3c]"
-          >
-            <span>{toast}</span>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              className="text-[11px] font-medium underline"
-            >
-              Dismiss
-            </button>
-          </div>
-        ) : null}
-
-        {/* Delivery Groups Table */}
-        <section
-          aria-label="Delivery groups"
-          className="flex flex-1 flex-col justify-between rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3"
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="h-9 cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-3.5 text-[12px] font-medium text-[#1a1818]"
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-[12px]">
-              <thead>
-                <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
-                  <th className="pb-2 pl-2 font-medium">Group</th>
-                  <th className="pb-2 font-medium">Customer and area</th>
-                  <th className="pb-2 font-medium">Meals</th>
-                  <th className="pb-2 font-medium">Mode</th>
-                  <th className="pb-2 font-medium">Booking ref</th>
-                  <th className="pb-2 font-medium">Status</th>
-                  <th className="pb-2 text-right font-medium" aria-label="Action" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#ebe0c9]/70">
-                {filtered.map((g) => {
-                  const isSelected = selected?.id === g.id;
-                  const isFailed = g.status === "Failed";
-                  return (
-                    <tr
-                      key={g.id}
-                      onClick={() => setSelectedId(g.id)}
-                      className={`cursor-pointer transition ${
-                        isFailed
-                          ? "bg-[#fef2f2]"
-                          : isSelected
-                            ? "bg-[#f4f6f0]"
-                            : "hover:bg-[#fcfaf6]"
-                      }`}
-                    >
-                      <td className="py-2 pl-2 text-[11px] font-medium text-[#7b7b7b] tabular-nums">
-                        {g.id}
-                      </td>
-                      <td className="py-2">
-                        <p className="font-medium text-[#1a1818]">{g.customer}</p>
-                        <p className="text-[10.5px] text-[#8d887e]">{g.area}</p>
-                      </td>
-                      <td className="py-2 text-[#1a1818]">{g.mealsSummary}</td>
-                      <td className="py-2 text-[#5a6554]">{g.mode}</td>
-                      <td className="py-2 text-[#7b7b7b]">{g.bookingRef}</td>
-                      <td className="py-2">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${deliveryStatusClass(
-                            g.status,
-                          )}`}
-                        >
-                          {g.status}
-                        </span>
-                      </td>
-                      <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                        {g.status === "Ready" ? (
-                          <button
-                            type="button"
-                            onClick={() => handleBookOrRetry(g)}
-                            className="w-[74px] rounded-full bg-[#414c3c] py-1 text-[11px] font-medium text-white hover:bg-[#343d30]"
-                          >
-                            Book
-                          </button>
-                        ) : g.status === "Failed" ? (
-                          <button
-                            type="button"
-                            onClick={() => handleBookOrRetry(g)}
-                            className="w-[74px] rounded-full border border-[#dc2626] bg-white py-1 text-[11px] font-medium text-[#dc2626] hover:bg-[#fef2f2]"
-                          >
-                            Retry
-                          </button>
-                        ) : g.status === "Dispatched" ? (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedId(g.id)}
-                            className="w-[74px] rounded-full border border-[#c8bfae] bg-white py-1 text-[11px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
-                          >
-                            Track
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedId(g.id)}
-                            className="w-[74px] rounded-full border border-[#c8bfae] bg-white py-1 text-[11px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
-                          >
-                            View
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mt-2 border-t border-[#ebe0c9]/70 pt-2">
-            <p className="text-[11px] text-[#7b7b7b]">
-              Showing {filtered.length} delivery groups
-            </p>
-          </div>
-        </section>
-
-        {/* Delivery Partner: Pidge Card */}
-        <section
-          aria-label="Delivery partner Pidge status"
-          className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[13.5px] font-semibold text-[#1a1818]">
-              Delivery partner: Pidge
-            </h2>
-            <span className="rounded-full bg-[#fef3c7] px-2 py-0.5 text-[10px] font-medium text-[#b45309]">
-              DEMO
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] text-[#1a1818]">
-            Booking, live tracking and consolidated parcels depend on what the Pidge account
-            supports.
-          </p>
-          <p className="text-[10.5px] text-[#7b7b7b]">
-            These are not confirmed yet. Booking references shown here are samples.
-          </p>
-          <div className="mt-2 text-[11px] text-[#5a6554]">
-            <p>Separate mode: one group per meal delivery.</p>
-            <p>Consolidated mode: one group per customer and service date.</p>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              setToast("Generated sample delivery manifest for Today, 27 Jan (7 groups).")
-            }
-            className="mt-2.5 rounded-full border border-[#414c3c]/60 bg-white px-4 py-1 text-[11px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
-          >
-            Delivery manifest
-          </button>
-        </section>
+          <option value="All">Status</option>
+          <option value="Ready">Ready</option>
+          <option value="Dispatched">Dispatched</option>
+          <option value="Delivered">Delivered</option>
+          <option value="Failed">Failed</option>
+        </select>
       </div>
 
-      {/* Right Column */}
-      <aside
-        aria-label="Selected delivery details"
-        className="flex w-full shrink-0 flex-col gap-3 lg:w-[340px] xl:w-[370px]"
-      >
-        {selected ? (
-          <>
-            {/* Selected Group / Failed Delivery Card */}
-            <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3.5">
-              <h2 className="text-[15px] font-semibold text-[#1a1818]">
-                {selected.status === "Failed" ? "Failed delivery" : selected.status} ·{" "}
-                {selected.id}
-              </h2>
-              <p className="mt-0.5 text-[11px] text-[#7b7b7b]">
-                {selected.customer} · {selected.area} · Order {selected.orderId}
-              </p>
-              {selected.ticketId ? (
-                <Link
-                  href="/support"
-                  className="mt-1 inline-block text-[11px] font-medium text-[#dc2626] hover:underline"
-                >
-                  Ticket {selected.ticketId} is open
-                </Link>
-              ) : null}
+      {/* 4 KPI Cards */}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Ready to book", value: counts.ready, tone: "default" },
+          { label: "Dispatched", value: counts.dispatched, tone: "default" },
+          { label: "Delivered", value: counts.delivered, tone: "default" },
+          {
+            label: "Failed",
+            value: counts.failed,
+            tone: counts.failed > 0 ? "danger" : "default",
+          },
+        ].map((card) => (
+          <article
+            key={card.label}
+            className="rounded-[14px] border border-[#ebe0c9]/70 bg-white px-4 py-3.5"
+          >
+            <p className="text-[11.5px] text-[#7b7b7b]">{card.label}</p>
+            <p
+              className={`mt-1 text-[24px] leading-[28px] font-semibold tabular-nums ${
+                card.tone === "danger" ? "text-[#dc2626]" : "text-[#1a1818]"
+              }`}
+            >
+              {card.value}
+            </p>
+          </article>
+        ))}
+      </section>
 
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleBookOrRetry(selected)}
-                  className="rounded-full bg-[#414c3c] py-1.5 text-[11.5px] font-medium text-white transition hover:bg-[#343d30]"
-                >
-                  {selected.status === "Failed" ? "Retry booking" : "Re-sync booking"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setToast(`Contacting rider for ${selected.id}...`)}
-                  className="rounded-full border border-[#414c3c]/60 bg-white py-1.5 text-[11.5px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
-                >
-                  Contact rider
-                </button>
+      {/* Main 2-Column Layout */}
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[1fr_320px]">
+        {/* Left Column */}
+        <div className="space-y-3.5">
+          <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
+            {filteredGroups.length === 0 ? (
+              <AdminEmptyState
+                title="No delivery groups for this date"
+                description="Delivery groups appear once daily meal orders are scheduled and grouped."
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-[12px]">
+                  <thead>
+                    <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
+                      <th className="pb-2">Group</th>
+                      <th className="pb-2">Customer and area</th>
+                      <th className="pb-2">Meals</th>
+                      <th className="pb-2">Mode</th>
+                      <th className="pb-2">Booking ref</th>
+                      <th className="pb-2">Status</th>
+                      <th className="pb-2 text-right" aria-label="Action" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ebe0c9]/70">
+                    {filteredGroups.map((g) => {
+                      const isSelected = selectedGroup?.id === g.id;
+                      return (
+                        <tr
+                          key={g.id}
+                          onClick={() => setSelectedId(g.id)}
+                          className={`cursor-pointer transition ${
+                            isSelected
+                              ? g.status === "Failed"
+                                ? "bg-[#fef2f2]"
+                                : "bg-[#f8f4ec]"
+                              : "hover:bg-[#fcfaf6]"
+                          }`}
+                        >
+                          <td className="py-2.5 text-[11px] font-medium text-[#7b7b7b]">
+                            {g.displayCode}
+                          </td>
+                          <td className="py-2.5">
+                            <p className="font-medium text-[#1a1818]">{g.customer}</p>
+                            <p className="text-[10.5px] text-[#8d887e]">{g.area}</p>
+                          </td>
+                          <td className="py-2.5 text-[#1a1818]">{g.mealsSummary}</td>
+                          <td className="py-2.5 text-[#5a6554]">{g.mode}</td>
+                          <td className="py-2.5 font-mono text-[11px] text-[#7b7b7b]">
+                            {g.bookingRef}
+                          </td>
+                          <td className="py-2.5">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${statusPillClass(
+                                g.status,
+                              )}`}
+                            >
+                              {g.status}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-right">
+                            {g.status === "Ready" ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void postDeliveryAction(
+                                    { action: "book", groupId: g.id },
+                                    `Booked ${g.displayCode}`,
+                                  );
+                                }}
+                                className="cursor-pointer rounded-full bg-[#414c3c] px-4 py-1 text-[11px] font-medium text-white hover:bg-[#343d30] disabled:opacity-50"
+                              >
+                                Book
+                              </button>
+                            ) : g.status === "Failed" ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void postDeliveryAction(
+                                    { action: "retry", groupId: g.id },
+                                    `Retried booking for ${g.displayCode}`,
+                                  );
+                                }}
+                                className="cursor-pointer rounded-full border border-[#dc2626] bg-white px-4 py-1 text-[11px] font-medium text-[#dc2626] hover:bg-[#fef2f2] disabled:opacity-50"
+                              >
+                                Retry
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedId(g.id);
+                                  setInspectedGroup(g);
+                                }}
+                                className="cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-4 py-1 text-[11px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+                              >
+                                {g.status === "Dispatched" ? "Track" : "View"}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
+            )}
+            <p className="mt-3 border-t border-[#ebe0c9]/70 pt-2.5 text-[11px] text-[#7b7b7b]">
+              Showing {filteredGroups.length} delivery groups
+            </p>
+          </section>
 
-              <div className="mt-3 border-t border-[#ebe0c9]/70 pt-2.5">
-                <h3 className="text-[12.5px] font-semibold text-[#1a1818]">Manual fallback</h3>
-                <p className="mt-0.5 text-[10.5px] text-[#7b7b7b]">
-                  Recorded as a non-Pidge delivery.
-                </p>
+          {/* Delivery partner: Pidge (DEMO) */}
+          <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[14px] font-semibold text-[#1a1818]">Delivery partner: Pidge</h2>
+              <span className="rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#b45309]">
+                DEMO
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11.5px] text-[#5a6554]">
+              Booking, live tracking and consolidated parcels use the mock Pidge adapter until
+              live Pidge API credentials are configured.
+            </p>
+            <p className="mt-2 text-[11px] text-[#7b7b7b]">
+              Separate mode: one group per meal delivery. Consolidated mode: one group per customer
+              and service date.
+            </p>
+            <button
+              type="button"
+              onClick={handleDownloadManifest}
+              className="mt-3 cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-4 py-1.5 text-[11.5px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+            >
+              Delivery manifest
+            </button>
+          </section>
+        </div>
 
-                <div className="mt-2 space-y-2">
-                  <div>
-                    <label htmlFor="man-carrier" className="block text-[10px] text-[#7b7b7b]">
-                      Carrier used
-                    </label>
-                    <input
-                      id="man-carrier"
-                      type="text"
-                      value={carrier}
-                      onChange={(e) => {
-                        setCarrier(e.target.value);
-                        if (manualError) setManualError(null);
-                      }}
-                      placeholder="Enter carrier"
-                      className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="man-ref" className="block text-[10px] text-[#7b7b7b]">
-                      Carrier reference
-                    </label>
-                    <input
-                      id="man-ref"
-                      type="text"
-                      value={carrierRef}
-                      onChange={(e) => {
-                        setCarrierRef(e.target.value);
-                        if (manualError) setManualError(null);
-                      }}
-                      placeholder="Enter reference"
-                      className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="man-reason" className="block text-[10px] text-[#7b7b7b]">
-                      Reason (required)
-                    </label>
-                    <input
-                      id="man-reason"
-                      type="text"
-                      value={manualReason}
-                      onChange={(e) => {
-                        setManualReason(e.target.value);
-                        if (manualError) setManualError(null);
-                      }}
-                      placeholder="Add a reason"
-                      className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-                    />
-                  </div>
-
-                  {manualError ? (
-                    <p role="alert" className="text-[10.5px] font-medium text-[#dc2626]">
-                      {manualError}
-                    </p>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    onClick={handleManualDelivery}
-                    className="w-full rounded-full border border-[#414c3c]/60 bg-white py-1.5 text-[11.5px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
+        {/* Right Column: Selected Group Details & Manual Fallback */}
+        <aside className="space-y-3.5">
+          {selectedGroup ? (
+            <>
+              <section className="space-y-3 rounded-[18px] border border-[#ebe0c9] bg-white p-4">
+                <div>
+                  <h2
+                    className={`text-[14.5px] font-semibold ${
+                      selectedGroup.status === "Failed" ? "text-[#dc2626]" : "text-[#1a1818]"
+                    }`}
                   >
-                    Record manual delivery
-                  </button>
-                  <p className="text-[10px] text-[#8d887e]">
-                    Check the first booking before retrying.
+                    {selectedGroup.status === "Failed"
+                      ? `Failed delivery · ${selectedGroup.displayCode}`
+                      : `Group ${selectedGroup.displayCode}`}
+                  </h2>
+                  <p className="mt-0.5 text-[11.5px] text-[#7b7b7b]">
+                    {selectedGroup.customer} · {selectedGroup.area} · Order {selectedGroup.orderCode}
                   </p>
+                  {selectedGroup.ticketCode ? (
+                    <Link
+                      href="/support"
+                      className="mt-1 inline-block text-[11px] font-medium text-[#dc2626] underline"
+                    >
+                      Ticket {selectedGroup.ticketCode} is open
+                    </Link>
+                  ) : null}
                 </div>
-              </div>
-            </section>
 
-            {/* Status History Card */}
-            <section className="flex-1 rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3.5">
-              <h2 className="text-[13.5px] font-semibold text-[#1a1818]">Status history</h2>
-              <ul className="mt-2.5 space-y-2.5 text-[11.5px]">
-                {selected.history.map((item, idx) => (
-                  <li key={`${item.label}-${idx}`} className="flex items-start gap-2.5">
-                    <span
-                      className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                        item.tone === "red" ? "bg-[#dc2626]" : "bg-[#414c3c]"
-                      }`}
-                    />
+                {selectedGroup.status !== "Delivered" ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void postDeliveryAction(
+                          {
+                            action: selectedGroup.status === "Failed" ? "retry" : "book",
+                            groupId: selectedGroup.id,
+                          },
+                          `Booked ${selectedGroup.displayCode}`,
+                        )
+                      }
+                      className="cursor-pointer rounded-full bg-[#414c3c] py-1.5 text-[11.5px] font-medium text-white hover:bg-[#343d30] disabled:opacity-50"
+                    >
+                      {selectedGroup.status === "Failed" ? "Retry booking" : "Book Pidge"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        showAdminToast(
+                          "Rider contact",
+                          selectedGroup.riderPhone
+                            ? `${selectedGroup.riderName ?? "Rider"}: ${selectedGroup.riderPhone}`
+                            : "No rider assigned yet.",
+                        )
+                      }
+                      className="cursor-pointer rounded-full border border-[#d6cfc0] py-1.5 text-[11.5px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+                    >
+                      Contact rider
+                    </button>
+                  </div>
+                ) : null}
+
+                {selectedGroup.status === "Delivered" ? (
+                  <div className="rounded-xl bg-[#f1f5ef] px-3 py-2.5 text-[11.5px] text-[#15803d]">
+                    <p className="font-semibold">Delivered</p>
+                    <p className="mt-0.5 text-[#414c3c]">
+                      Ref: {selectedGroup.bookingRef} · {selectedGroup.mode} mode
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 border-t border-[#ebe0c9]/70 pt-2.5">
+                    <h3 className="text-[12.5px] font-semibold text-[#1a1818]">Manual fallback</h3>
+                    <p className="text-[10.5px] text-[#7b7b7b]">
+                      Recorded as an audited non-Pidge delivery.
+                    </p>
+
                     <div>
-                      <p className="text-[#1a1818]">{item.label}</p>
-                      <p className="text-[10px] text-[#8d887e]">{item.time}</p>
+                      <label className="block text-[10.5px] text-[#7b7b7b]">Carrier used</label>
+                      <input
+                        type="text"
+                        value={carrier}
+                        onChange={(e) => {
+                          setCarrier(e.target.value);
+                          if (manualError) setManualError(null);
+                        }}
+                        placeholder="Enter carrier"
+                        className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[12px]"
+                      />
                     </div>
+
+                    <div>
+                      <label className="block text-[10.5px] text-[#7b7b7b]">Carrier reference</label>
+                      <input
+                        type="text"
+                        value={carrierRef}
+                        onChange={(e) => {
+                          setCarrierRef(e.target.value);
+                          if (manualError) setManualError(null);
+                        }}
+                        placeholder="Enter reference"
+                        className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[12px]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10.5px] text-[#7b7b7b]">Reason (required)</label>
+                      <input
+                        type="text"
+                        value={manualReason}
+                        onChange={(e) => {
+                          setManualReason(e.target.value);
+                          if (manualError) setManualError(null);
+                        }}
+                        placeholder="Add a reason"
+                        className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[12px]"
+                      />
+                    </div>
+
+                    {manualError ? (
+                      <p className="text-[11px] font-medium text-[#dc2626]">{manualError}</p>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (!carrier.trim() || !carrierRef.trim() || !manualReason.trim()) {
+                          setManualError("Carrier, reference, and reason are all required.");
+                          return;
+                        }
+                        setConfirmManualOpen(true);
+                      }}
+                      className="w-full cursor-pointer rounded-full border border-[#d6cfc0] bg-white py-1.5 text-[11.5px] font-medium text-[#1a1818] hover:bg-[#f8f4ec] disabled:opacity-50"
+                    >
+                      Record manual delivery
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-[18px] border border-[#ebe0c9] bg-white p-4">
+                <h2 className="text-[14px] font-semibold text-[#1a1818]">Status history</h2>
+                <ul className="mt-2.5 space-y-2 text-[11.5px]">
+                  {selectedGroup.history.map((h, idx) => (
+                    <li key={`${h.label}-${idx}`} className="flex items-start gap-2">
+                      <span
+                        className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                          h.tone === "red" ? "bg-[#dc2626]" : "bg-[#15803d]"
+                        }`}
+                      />
+                      <div>
+                        <p className="font-medium text-[#1a1818]">{h.label}</p>
+                        <p className="text-[10.5px] text-[#7b7b7b]">{h.time}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          ) : (
+            <section className="rounded-[18px] border border-[#ebe0c9] bg-white p-6 text-center text-[12.5px] text-[#7b7b7b]">
+              Select a delivery group to view status history or record manual fallback.
+            </section>
+          )}
+        </aside>
+      </div>
+
+      {/* Confirm Manual Delivery */}
+      <ConfirmModal
+        open={confirmManualOpen && Boolean(selectedGroup)}
+        title={`Mark ${selectedGroup?.displayCode ?? "group"} delivered manually?`}
+        description={`Carrier: ${carrier} (${carrierRef}). Marks linked meal orders as delivered and writes an audit log entry.`}
+        cancelLabel="Cancel"
+        confirmLabel={busy ? "Recording..." : "Confirm delivered"}
+        variant="primary"
+        onCancel={() => {
+          if (!busy) setConfirmManualOpen(false);
+        }}
+        onConfirm={() => {
+          if (!selectedGroup) return;
+          void postDeliveryAction(
+            {
+              action: "manual_delivery",
+              groupId: selectedGroup.id,
+              carrier: carrier.trim(),
+              carrierRef: carrierRef.trim(),
+              reason: manualReason.trim(),
+            },
+            "Manual delivery recorded",
+          ).then(() => {
+            setConfirmManualOpen(false);
+            setCarrier("");
+            setCarrierRef("");
+            setManualReason("");
+          });
+        }}
+      />
+
+      {/* Delivery Group View / Track Modal */}
+      {inspectedGroup ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInspectedGroup(null);
+          }}
+        >
+          <div className="w-full max-w-md rounded-[20px] border border-[#ebe0c9] bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-[16px] font-semibold text-[#1a1818]">
+                  {inspectedGroup.status === "Dispatched" ? "Live Tracking" : "Delivery Details"} ·{" "}
+                  {inspectedGroup.displayCode}
+                </h3>
+                <p className="mt-0.5 text-[12px] text-[#7b7b7b]">
+                  {inspectedGroup.customer} · {inspectedGroup.area}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${statusPillClass(
+                  inspectedGroup.status,
+                )}`}
+              >
+                {inspectedGroup.status}
+              </span>
+            </div>
+
+            <dl className="mt-4 space-y-2 text-[12.5px]">
+              <div className="flex justify-between">
+                <dt className="text-[#7b7b7b]">Meals</dt>
+                <dd className="font-medium text-[#1a1818]">{inspectedGroup.mealsSummary}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#7b7b7b]">Mode</dt>
+                <dd className="font-medium text-[#1a1818]">{inspectedGroup.mode}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#7b7b7b]">Booking ref</dt>
+                <dd className="font-mono text-[12px] font-medium text-[#1a1818]">
+                  {inspectedGroup.bookingRef}
+                </dd>
+              </div>
+              {inspectedGroup.riderName ? (
+                <div className="flex justify-between">
+                  <dt className="text-[#7b7b7b]">Rider</dt>
+                  <dd className="font-medium text-[#1a1818]">
+                    {inspectedGroup.riderName} ({inspectedGroup.riderPhone ?? "—"})
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+
+            <div className="mt-4 border-t border-[#ebe0c9]/70 pt-3">
+              <p className="text-[11.5px] font-semibold text-[#1a1818]">Status history</p>
+              <ul className="mt-2 space-y-1.5 text-[11.5px]">
+                {inspectedGroup.history.map((h, idx) => (
+                  <li key={`${h.label}-${idx}`} className="flex items-center justify-between">
+                    <span className="text-[#1a1818]">{h.label}</span>
+                    <span className="text-[#7b7b7b]">{h.time}</span>
                   </li>
                 ))}
               </ul>
-            </section>
-          </>
-        ) : null}
-      </aside>
+            </div>
 
-      {/* Popup - Manual delivery */}
-      <ConfirmModal
-        open={showManualModal && Boolean(selected)}
-        title="Record this delivery manually?"
-        description="Use this only when the delivery partner has no confirmation. The entry is logged with your name."
-        requireReason
-        reasonLabel="Reason (required)"
-        reasonPlaceholder="How was delivery confirmed?"
-        reasonValue={manualReason}
-        onReasonChange={(val) => {
-          setManualReason(val);
-          if (modalError) setModalError(null);
-        }}
-        errorMessage={modalError}
-        cancelLabel="Cancel"
-        confirmLabel="Record delivery"
-        variant="primary"
-        onCancel={() => {
-          setShowManualModal(false);
-          setModalError(null);
-        }}
-        onConfirm={executeManualDelivery}
-      />
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setInspectedGroup(null)}
+                className="cursor-pointer rounded-full bg-[#414c3c] px-5 py-1.5 text-[12px] font-medium text-white hover:bg-[#343d30]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

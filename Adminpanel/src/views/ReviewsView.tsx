@@ -1,59 +1,30 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { showAdminToast } from "@/components/AdminToast";
+import { AdminEmptyState } from "@/components/AdminEmptyState";
+import type { MealReviewDto } from "@/services/support.service";
 
-type ReviewStatus = "Waiting" | "Published" | "Hidden";
-
-interface MealReview {
-  id: string;
-  mealName: string;
-  rating: number;
-  orderId: string;
-  dateLabel: string;
-  comment: string;
-  status: ReviewStatus;
-  hideReason?: string;
+interface ReviewsViewProps {
+  initialReviews: MealReviewDto[];
 }
 
-const INITIAL_REVIEWS: MealReview[] = [
-  {
-    id: "RV-1",
-    mealName: "Paneer Biryani",
-    rating: 4,
-    orderId: "O-26990",
-    dateLabel: "25 Jan",
-    comment: "Sample comment: good flavour, a little spicy.",
-    status: "Waiting",
-  },
-  {
-    id: "RV-2",
-    mealName: "Egg Bhurji Wrap",
-    rating: 2,
-    orderId: "O-27012",
-    dateLabel: "26 Jan",
-    comment: "Sample comment: the wrap arrived cold.",
-    status: "Waiting",
-  },
-  {
-    id: "RV-3",
-    mealName: "Paneer Tikka Salad",
-    rating: 5,
-    orderId: "O-27031",
-    dateLabel: "26 Jan",
-    comment: "Sample comment: fresh and filling.",
-    status: "Waiting",
-  },
-];
-
-export function ReviewsView() {
-  const [reviews, setReviews] = useState<MealReview[]>(INITIAL_REVIEWS);
-  const [activeTab, setActiveTab] = useState<ReviewStatus>("Waiting");
-  const [hideTarget, setHideTarget] = useState<MealReview | null>(null);
+export function ReviewsView({ initialReviews }: ReviewsViewProps) {
+  const [reviews, setReviews] = useState<MealReviewDto[]>(initialReviews);
+  const [activeTab, setActiveTab] = useState<"Waiting" | "Published" | "Hidden">("Waiting");
+  const [hideTarget, setHideTarget] = useState<MealReviewDto | null>(null);
   const [hideReason, setHideReason] = useState("");
   const [hideError, setHideError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refreshReviews = useCallback(async () => {
+    const res = await fetch("/api/support/reviews", { cache: "no-store" });
+    if (!res.ok) return;
+    const json = (await res.json()) as { reviews: MealReviewDto[] };
+    setReviews(json.reviews);
+  }, []);
 
   const counts = useMemo(
     () => ({
@@ -64,211 +35,150 @@ export function ReviewsView() {
     [reviews],
   );
 
-  const visibleReviews = useMemo(
+  const filtered = useMemo(
     () => reviews.filter((r) => r.status === activeTab),
     [reviews, activeTab],
   );
 
-  const handlePublish = (review: MealReview) => {
-    setReviews((prev) =>
-      prev.map((r) => (r.id === review.id ? { ...r, status: "Published" } : r)),
-    );
-    setToast(`Published review for ${review.mealName} (${review.orderId}).`);
-  };
+  const moderateReview = async (
+    reviewId: string,
+    moderationStatus: "approved" | "rejected",
+    reason: string,
+  ) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/support/reviews", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewId, moderationStatus, reason }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Moderation failed");
 
-  const executeHide = () => {
-    if (!hideTarget) return;
-    if (!hideReason.trim()) {
-      setHideError("A reason is required to hide a review.");
-      return;
+      setHideTarget(null);
+      setHideReason("");
+      setHideError(null);
+      showAdminToast(
+        moderationStatus === "approved" ? "Review published" : "Review hidden",
+        "Saved to Supabase customer_reviews.",
+      );
+      await refreshReviews();
+    } catch (err) {
+      showAdminToast(err instanceof Error ? err.message : "Moderation failed", "error");
+    } finally {
+      setBusy(false);
     }
-    setReviews((prev) =>
-      prev.map((r) =>
-        r.id === hideTarget.id
-          ? { ...r, status: "Hidden", hideReason: hideReason.trim() }
-          : r,
-      ),
-    );
-    setToast(`Hid review for ${hideTarget.mealName} (${hideReason.trim()}).`);
-    setHideTarget(null);
-    setHideReason("");
-    setHideError(null);
   };
 
   return (
-    <div className="flex flex-col gap-3.5 lg:min-h-[calc(100vh-84px)]">
-      {/* Top Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div role="tablist" aria-label="Review status filter" className="flex flex-wrap gap-2">
-          {(
-            [
-              { key: "Waiting", label: `Waiting (${counts.Waiting})` },
-              {
-                key: "Published",
-                label: counts.Published > 0 ? `Published (${counts.Published})` : "Published",
-              },
-              {
-                key: "Hidden",
-                label: counts.Hidden > 0 ? `Hidden (${counts.Hidden})` : "Hidden",
-              },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.key)}
-                className={`rounded-full px-4 py-1.5 text-[12px] font-medium transition ${
-                  active
-                    ? "bg-[#414c3c] text-white"
-                    : "border border-[#d6cfc0] bg-white text-[#1a1818] hover:bg-[#f8f4ec]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+    <div className="w-full space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-full border border-[#ebe0c9] bg-white p-1">
+          {(["Waiting", "Published", "Hidden"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={`cursor-pointer rounded-full px-3.5 py-1 text-[11.5px] font-medium transition ${
+                activeTab === tab
+                  ? "bg-[#414c3c] text-white"
+                  : "text-[#5a6554] hover:text-[#1a1818]"
+              }`}
+            >
+              {tab} ({counts[tab]})
+            </button>
+          ))}
         </div>
 
         <Link
           href="/support"
-          className="rounded-full border border-[#414c3c]/60 bg-white px-4 py-1.5 text-[12px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
+          className="rounded-full border border-[#d6cfc0] bg-white px-4 py-1.5 text-[12px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
         >
           Back to support
         </Link>
       </div>
 
-      {toast ? (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#c7d3bf] bg-[#f1f5ef] px-4 py-1.5 text-[12px] text-[#414c3c]"
-        >
-          <span>{toast}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="text-[11px] font-medium underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-
-      {/* Main Queue Card */}
-      <section
-        aria-label="Reviews queue"
-        className="flex-1 rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4"
-      >
-        <h2 className="text-[15px] font-semibold text-[#1a1818]">
-          {activeTab === "Waiting"
-            ? "Waiting for review"
-            : activeTab === "Published"
-              ? "Published reviews"
-              : "Hidden reviews"}
-        </h2>
-
-        <div className="mt-3 space-y-3">
-          {visibleReviews.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#d6cfc0] bg-[#fcfaf6] p-8 text-center text-[13px] text-[#7b7b7b]">
-              No reviews in {activeTab}.
-            </div>
-          ) : (
-            visibleReviews.map((r) => (
-              <article
-                key={r.id}
-                className="rounded-2xl border border-[#ebe0c9] bg-white px-4 py-3.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-6">
-                      <h3 className="text-[13.5px] font-semibold text-[#1a1818]">{r.mealName}</h3>
-                      <span className="text-[12.5px] font-semibold text-[#b45309]">
-                        {r.rating} of 5
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-[#7b7b7b]">
-                      {r.orderId} · {r.dateLabel}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-[12.5px] text-[#1a1818]">
-                    {r.comment}
-                    {r.hideReason ? (
-                      <span className="ml-2 text-[11.5px] text-[#7b7b7b]">
-                        (Hidden: {r.hideReason})
-                      </span>
-                    ) : null}
+      <section className="rounded-[18px] border border-[#ebe0c9] bg-white p-5">
+        {filtered.length === 0 ? (
+          <AdminEmptyState
+            title={`No ${activeTab.toLowerCase()} reviews`}
+            description="Customer meal reviews will appear here for moderation."
+          />
+        ) : (
+          <div className="divide-y divide-[#ebe0c9]/70">
+            {filtered.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-semibold text-[#1a1818]">
+                    {r.mealName} · {"★".repeat(r.rating)}
                   </p>
-
-                  {r.status === "Waiting" ? (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHideTarget(r);
-                          setHideReason("");
-                          setHideError(null);
-                        }}
-                        className="w-[96px] rounded-full border border-[#414c3c]/60 bg-white py-1.5 text-[12px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
-                      >
-                        Hide
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handlePublish(r)}
-                        className="w-[96px] rounded-full bg-[#414c3c] py-1.5 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
-                      >
-                        Publish
-                      </button>
-                    </div>
+                  <p className="mt-0.5 text-[11.5px] text-[#7b7b7b]">
+                    {r.customerName} · {r.orderId} · {r.dateLabel}
+                  </p>
+                  {r.comment ? (
+                    <p className="mt-1 text-[12.5px] text-[#1a1818]">{r.comment}</p>
                   ) : null}
                 </div>
-              </article>
-            ))
-          )}
-        </div>
+
+                <div className="flex items-center gap-2">
+                  {r.status !== "Published" ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void moderateReview(r.id, "approved", "Published by admin")}
+                      className="cursor-pointer rounded-full bg-[#414c3c] px-4 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#343d30] disabled:opacity-50"
+                    >
+                      Publish
+                    </button>
+                  ) : null}
+                  {r.status !== "Hidden" ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setHideTarget(r)}
+                      className="cursor-pointer rounded-full border border-[#dc2626] bg-white px-4 py-1.5 text-[11.5px] font-medium text-[#dc2626] hover:bg-[#fef2f2] disabled:opacity-50"
+                    >
+                      Hide
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Moderation Rules Card */}
-      <section
-        aria-label="Moderation rules"
-        className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4"
-      >
-        <h2 className="text-[15px] font-semibold text-[#1a1818]">Moderation rules</h2>
-        <ul className="mt-2 space-y-1.5 text-[12.5px] text-[#5a6554]">
-          <li>Publishing shows the review to other customers.</li>
-          <li>Hiding keeps the record and needs a reason.</li>
-          <li>Rules for what may be hidden still need business approval.</li>
-        </ul>
-      </section>
-
-      {/* Hide Review Modal */}
       <ConfirmModal
         open={Boolean(hideTarget)}
-        title={hideTarget ? `Hide review for ${hideTarget.mealName}?` : "Hide review?"}
-        description="Hiding keeps the record in the audit log. It will not be shown to customers."
+        title={`Hide review for ${hideTarget?.mealName ?? ""}?`}
+        description="Hidden reviews are not shown to customers."
         requireReason
         reasonLabel="Reason (required)"
         reasonPlaceholder="Why is this review being hidden?"
         reasonValue={hideReason}
-        onReasonChange={(val) => {
-          setHideReason(val);
+        onReasonChange={(v) => {
+          setHideReason(v);
           if (hideError) setHideError(null);
         }}
         errorMessage={hideError}
         cancelLabel="Cancel"
-        confirmLabel="Hide review"
+        confirmLabel={busy ? "Hiding..." : "Hide review"}
         variant="danger"
         onCancel={() => {
-          setHideTarget(null);
-          setHideError(null);
+          if (!busy) {
+            setHideTarget(null);
+            setHideError(null);
+          }
         }}
-        onConfirm={executeHide}
+        onConfirm={() => {
+          if (!hideTarget) return;
+          if (!hideReason.trim()) {
+            setHideError("Reason is required.");
+            return;
+          }
+          void moderateReview(hideTarget.id, "rejected", hideReason.trim());
+        }}
       />
     </div>
   );

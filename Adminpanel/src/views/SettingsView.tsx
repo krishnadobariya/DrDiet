@@ -1,461 +1,459 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { FormModal } from "@/components/FormModal";
 import { showAdminToast } from "@/components/AdminToast";
+import { useAdminShell } from "@/components/AdminOutletContext";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type {
+  NotificationTemplateDto,
+  SettingsPageDataDto,
+} from "@/services/settings.service";
 
-interface RoleRow {
-  area: string;
-  support: string;
-  kitchen: string;
-  delivery: string;
-  finance: string;
-  business: string;
-  superAdmin: string;
+interface SettingsViewProps {
+  initialData: SettingsPageDataDto;
 }
 
-interface AuditEntry {
-  id: string;
-  when: string;
-  who: string;
-  action: string;
-  reason: string;
-}
+export function SettingsView({ initialData }: SettingsViewProps) {
+  const { refreshShellMeta } = useAdminShell();
+  const [data, setData] = useState<SettingsPageDataDto>(initialData);
+  const [cutoffText, setCutoffText] = useState(initialData.businessRules.cutoffText);
+  const [cancelFee, setCancelFee] = useState(
+    String(initialData.businessRules.cancellationFeeRupees),
+  );
+  const [gstPercent, setGstPercent] = useState(String(initialData.businessRules.gstPercent));
+  const [deliveryDays, setDeliveryDays] = useState(initialData.businessRules.deliveryDays);
+  const [pauseLimit, setPauseLimit] = useState(initialData.businessRules.pauseLimit);
+  const [rulesReason, setRulesReason] = useState("");
+  const [rulesError, setRulesError] = useState<string | null>(null);
+  const [confirmRulesOpen, setConfirmRulesOpen] = useState(false);
 
-interface NotificationTemplate {
-  id: string;
-  name: string;
-  channel: string;
-}
+  const [auditSearch, setAuditSearch] = useState("");
+  const [editingTemplate, setEditingTemplate] = useState<NotificationTemplateDto | null>(null);
+  const [templateChannel, setTemplateChannel] = useState("");
+  const [addUserOpen, setAddUserOpen] = useState(false);
+  const [staffName, setStaffName] = useState("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffRoleCode, setStaffRoleCode] = useState(
+    initialData.roles[0]?.code ?? "business_admin",
+  );
+  const [staffOutletId, setStaffOutletId] = useState<string>("");
+  const [busy, setBusy] = useState(false);
 
-const ROLE_MATRIX: RoleRow[] = [
-  {
-    area: "Customers",
-    support: "View",
-    kitchen: "—",
-    delivery: "Limited",
-    finance: "View",
-    business: "View",
-    superAdmin: "Full",
-  },
-  {
-    area: "Health details",
-    support: "View",
-    kitchen: "Allergies",
-    delivery: "—",
-    finance: "—",
-    business: "View",
-    superAdmin: "Full",
-  },
-  {
-    area: "Subscriptions",
-    support: "View",
-    kitchen: "—",
-    delivery: "—",
-    finance: "View",
-    business: "Edit",
-    superAdmin: "Full",
-  },
-  {
-    area: "Cancellation approval",
-    support: "—",
-    kitchen: "—",
-    delivery: "—",
-    finance: "Approve",
-    business: "Approve",
-    superAdmin: "Full",
-  },
-  {
-    area: "Daily orders",
-    support: "View",
-    kitchen: "Edit",
-    delivery: "View",
-    finance: "—",
-    business: "View",
-    superAdmin: "Full",
-  },
-  {
-    area: "Delivery",
-    support: "View",
-    kitchen: "—",
-    delivery: "Edit",
-    finance: "—",
-    business: "View",
-    superAdmin: "Full",
-  },
-  {
-    area: "Payments and wallet",
-    support: "—",
-    kitchen: "—",
-    delivery: "—",
-    finance: "Edit",
-    business: "View",
-    superAdmin: "Full",
-  },
-  {
-    area: "Catalogue and pricing",
-    support: "—",
-    kitchen: "—",
-    delivery: "—",
-    finance: "—",
-    business: "Edit",
-    superAdmin: "Full",
-  },
-  {
-    area: "Roles and settings",
-    support: "—",
-    kitchen: "—",
-    delivery: "—",
-    finance: "—",
-    business: "—",
-    superAdmin: "Full",
-  },
-];
+  const refreshSettings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/settings", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as SettingsPageDataDto;
+      setData(json);
+    } catch {
+      // Ignore transient errors
+    }
+  }, []);
 
-const INITIAL_AUDIT_LOG: AuditEntry[] = [
-  {
-    id: "AU-7",
-    when: "27 Jan 10:02",
-    who: "Priya Nair",
-    action: "Marked capsicum unavailable, 4 Feb",
-    reason: "Ingredient stock",
-  },
-  {
-    id: "AU-6",
-    when: "27 Jan 9:25",
-    who: "Priya Nair",
-    action: "Assigned ticket T-318",
-    reason: "Delivery failed",
-  },
-  {
-    id: "AU-5",
-    when: "26 Jan 6:10 PM",
-    who: "Priya Nair",
-    action: "Edited Paneer Biryani availability",
-    reason: "Menu change",
-  },
-  {
-    id: "AU-4",
-    when: "24 Jan 4:45 PM",
-    who: "Finance user",
-    action: "Approved cancellation CR-1031",
-    reason: "Customer request",
-  },
-  {
-    id: "AU-3",
-    when: "22 Jan 11:30",
-    who: "Super Admin",
-    action: "Changed role: Kitchen",
-    reason: "New staff",
-  },
-  {
-    id: "AU-2",
-    when: "19 Jan 3:15 PM",
-    who: "Finance user",
-    action: "Wallet credit ₹200, Arjun Shetty",
-    reason: "Promotion",
-  },
-  {
-    id: "AU-1",
-    when: "18 Jan 11:20",
-    who: "Priya Nair",
-    action: "Viewed health details, Ashish Sharma",
-    reason: "Ticket T-302",
-  },
-];
-
-const INITIAL_TEMPLATES: NotificationTemplate[] = [
-  { id: "nt-1", name: "Payment successful", channel: "Channel not set" },
-  { id: "nt-2", name: "Payment failed", channel: "Channel not set" },
-  { id: "nt-3", name: "Renewal reminder", channel: "Channel not set" },
-  { id: "nt-4", name: "Cancellation approved", channel: "Channel not set" },
-  { id: "nt-5", name: "Cancellation rejected", channel: "Channel not set" },
-  { id: "nt-6", name: "Out for delivery", channel: "Channel not set" },
-  { id: "nt-7", name: "Delivery failed", channel: "Channel not set" },
-];
-
-export function SettingsView() {
-  const [auditSearch, setAuditSearch] = useState<string>("");
-  const [auditLog, setAuditLog] = useState<AuditEntry[]>(INITIAL_AUDIT_LOG);
-  const [templates, setTemplates] = useState<NotificationTemplate[]>(INITIAL_TEMPLATES);
-  const [showAddUserModal, setShowAddUserModal] = useState(false);
-  const [userFullName, setUserFullName] = useState("");
-  const [userEmail, setUserEmail] = useState("");
-  const [userRole, setUserRole] = useState("");
-  const [userOutlet, setUserOutlet] = useState("HSR Layout");
-  const [userModalError, setUserModalError] = useState<string | null>(null);
-
-  // Business rules state
-  const [cutoff, setCutoff] = useState("6 hours before dispatch");
-  const [cancellationFee, setCancellationFee] = useState("₹200");
-  const [gst, setGst] = useState("5%");
-  const [deliveryDays, setDeliveryDays] = useState("Mon–Fri");
-  const [pauseLimit, setPauseLimit] = useState("Not set");
-  const [outlets, setOutlets] = useState("HSR Layout");
-  const [ruleReason, setRuleReason] = useState("");
-  const [ruleError, setRuleError] = useState<string | null>(null);
-
-  const [editingTemplate, setEditingTemplate] = useState<NotificationTemplate | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [showRulesModal, setShowRulesModal] = useState<boolean>(false);
-  const [modalError, setModalError] = useState<string | null>(null);
+  useEffect(() => {
+    let channel: ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]> | null =
+      null;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const handleRealtime = () => {
+        void refreshSettings();
+      };
+      channel = supabase
+        .channel("admin-settings-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "audit_logs" }, handleRealtime)
+        .on("postgres_changes", { event: "*", schema: "public", table: "business_settings" }, handleRealtime)
+        .subscribe();
+    } catch {
+      // Ignore realtime init errors
+    }
+    return () => {
+      if (channel) {
+        try {
+          const supabase = createSupabaseBrowserClient();
+          void supabase.removeChannel(channel);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+  }, [refreshSettings]);
 
   const filteredAudit = useMemo(() => {
     const q = auditSearch.trim().toLowerCase();
-    if (!q) return auditLog;
-    return auditLog.filter(
+    if (!q) return data.auditLog;
+    return data.auditLog.filter(
       (a) =>
         a.who.toLowerCase().includes(q) ||
         a.action.toLowerCase().includes(q) ||
         a.reason.toLowerCase().includes(q),
     );
-  }, [auditLog, auditSearch]);
+  }, [data.auditLog, auditSearch]);
 
-  const handleSaveRules = () => {
-    setRuleError(null);
-    setModalError(null);
-    setShowRulesModal(true);
+  const saveBusinessRules = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_rules",
+          cutoffText: cutoffText.trim(),
+          cancellationFeeRupees: Math.max(0, Number.parseInt(cancelFee, 10) || 0),
+          gstPercent: Math.min(28, Math.max(0, Number.parseInt(gstPercent, 10) || 0)),
+          deliveryDays: deliveryDays.trim(),
+          pauseLimit: pauseLimit.trim(),
+          reason: rulesReason.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to save business rules");
+
+      setConfirmRulesOpen(false);
+      setRulesReason("");
+      setRulesError(null);
+      showAdminToast("Business rules saved", "Recorded in Supabase business_settings & audit_logs.");
+      await refreshSettings();
+    } catch (err) {
+      showAdminToast(err instanceof Error ? err.message : "Failed to save rules", "error");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const executeSaveRules = () => {
-    if (!ruleReason.trim()) {
-      setModalError("Please add a reason for the audit log.");
+  const saveTemplateChannel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTemplate || busy) return;
+    setBusy(true);
+    try {
+      const updated = data.notificationTemplates.map((t) =>
+        t.id === editingTemplate.id ? { ...t, channel: templateChannel } : t,
+      );
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_notifications",
+          templates: updated,
+          reason: `Updated ${editingTemplate.name} channel to ${templateChannel}`,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to save notification template");
+
+      setEditingTemplate(null);
+      showAdminToast("Notification template updated", `${editingTemplate.name}: ${templateChannel}`);
+      await refreshSettings();
+    } catch (err) {
+      showAdminToast(err instanceof Error ? err.message : "Failed to save template", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddStaffUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add_staff_user",
+          fullName: staffName.trim(),
+          email: staffEmail.trim(),
+          roleCode: staffRoleCode,
+          outletId: staffOutletId || null,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to add staff user");
+
+      setAddUserOpen(false);
+      setStaffName("");
+      setStaffEmail("");
+      setStaffOutletId("");
+      showAdminToast("Staff user added", "Saved to Supabase staff_users & role assignments.");
+      await Promise.all([refreshSettings(), refreshShellMeta()]);
+    } catch (err) {
+      showAdminToast("Failed to add staff user", err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleStaffActive = async (staffUserId: string, nextActive: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_staff_user",
+          staffUserId,
+          isActive: nextActive,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to update staff status");
+      showAdminToast("Staff updated", `Status set to ${nextActive ? "Active" : "Inactive"}.`);
+      await Promise.all([refreshSettings(), refreshShellMeta()]);
+    } catch (err) {
+      showAdminToast("Update failed", err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportAudit = () => {
+    if (filteredAudit.length === 0) {
+      showAdminToast("No audit entries", "Nothing to export.");
       return;
     }
-    const newEntry: AuditEntry = {
-      id: `AU-${auditLog.length + 1}`,
-      when: "Just now",
-      who: "Priya Nair",
-      action: `Updated business rules (${cutoff})`,
-      reason: ruleReason.trim(),
-    };
-    setAuditLog((prev) => [newEntry, ...prev]);
-    setShowRulesModal(false);
-    setModalError(null);
-    setRuleReason("");
-    setRuleError(null);
-    showAdminToast("Business rules saved", "They apply to changes made from now on.");
-    setToast("Business rules saved and recorded in the audit log.");
+    const headers = ["When", "Who", "Action", "Reason"];
+    const rows = filteredAudit.map((a) => [a.when, a.who, a.action, a.reason]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `drdiet-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showAdminToast("Audit log exported", `${filteredAudit.length} entries downloaded.`);
   };
 
   return (
-    <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-84px)] lg:flex-row lg:items-stretch">
+    <div className="grid w-full grid-cols-1 items-start gap-3.5 lg:grid-cols-[1fr_320px]">
       {/* Left Column */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
-        {toast ? (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-[#c7d3bf] bg-[#f1f5ef] px-4 py-1.5 text-[12px] text-[#414c3c]"
-          >
-            <span>{toast}</span>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              className="text-[11px] font-medium underline"
-            >
-              Dismiss
-            </button>
-          </div>
-        ) : null}
-
-        {/* Roles and Permissions Card */}
-        <section
-          aria-label="Roles and permissions"
-          className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3"
-        >
+      <div className="space-y-3.5">
+        {/* Roles and permissions */}
+        <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Roles and permissions</h2>
-              <span className="rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[10.5px] font-medium text-[#b45309]">
-                Pending
-              </span>
-              <span className="text-[11px] text-[#7b7b7b]">
-                Proposed matrix, needs approval before build
+            <div className="flex items-center gap-2">
+              <h2 className="text-[15px] font-semibold text-[#1a1818]">Roles and permissions</h2>
+              <span className="rounded-full bg-[#dcfce7] px-2.5 py-0.5 text-[10.5px] font-medium text-[#15803d]">
+                Active ({data.staffCount} staff)
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setUserModalError(null);
-                setShowAddUserModal(true);
-              }}
-              className="rounded-full border border-[#414c3c]/60 bg-white px-3.5 py-1 text-[11px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
-            >
-              + Add user
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAddUserOpen(true)}
+                className="cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-3.5 py-1 text-[11.5px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+              >
+                + Add user
+              </button>
+              <Link
+                href="/settings/outlets"
+                className="rounded-full border border-[#d6cfc0] px-3.5 py-1 text-[11.5px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+              >
+                Manage outlets →
+              </Link>
+            </div>
           </div>
 
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-[12.5px]">
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-[12px]">
               <thead>
-                <tr className="border-b border-[#ebe0c9] text-[11px] font-medium text-[#8d887e]">
-                  <th className="pb-2 font-medium">Area</th>
-                  <th className="pb-2 font-medium">Support</th>
-                  <th className="pb-2 font-medium">Kitchen</th>
-                  <th className="pb-2 font-medium">Delivery</th>
-                  <th className="pb-2 font-medium">Finance</th>
-                  <th className="pb-2 font-medium">Business</th>
-                  <th className="pb-2 font-medium">Super</th>
+                <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
+                  <th className="pb-2">Area</th>
+                  <th className="pb-2">Support</th>
+                  <th className="pb-2">Kitchen</th>
+                  <th className="pb-2">Dispatch</th>
+                  <th className="pb-2">Operations</th>
+                  <th className="pb-2">Finance</th>
+                  <th className="pb-2">Business</th>
+                  <th className="pb-2">Super</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#ebe0c9]/70">
-                {ROLE_MATRIX.map((r) => (
+                {data.roleMatrix.map((r) => (
                   <tr key={r.area}>
                     <td className="py-2 font-medium text-[#1a1818]">{r.area}</td>
                     <td className="py-2 text-[#5a6554]">{r.support}</td>
                     <td className="py-2 text-[#5a6554]">{r.kitchen}</td>
-                    <td className="py-2 text-[#5a6554]">{r.delivery}</td>
+                    <td className="py-2 text-[#5a6554]">{r.dispatch}</td>
+                    <td className="py-2 text-[#5a6554]">{r.operations}</td>
                     <td className="py-2 text-[#5a6554]">{r.finance}</td>
-                    <td className="py-2 text-[#5a6554]">{r.business}</td>
-                    <td className="py-2 font-medium text-[#1a1818]">{r.superAdmin}</td>
+                    <td className="py-2 text-[#5a6554]">{r.business_admin}</td>
+                    <td className="py-2 font-semibold text-[#1a1818]">{r.super_admin}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </section>
 
-        {/* Audit Log Card */}
-        <section
-          aria-label="Audit log"
-          className="flex flex-1 flex-col justify-between rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3"
-        >
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Audit log</h2>
-              <div className="flex items-center gap-2">
-                <input
-                  type="search"
-                  aria-label="Search audit log"
-                  value={auditSearch}
-                  onChange={(e) => setAuditSearch(e.target.value)}
-                  placeholder="Search audit log"
-                  className="w-[170px] rounded-xl border border-[#e2ddd0] bg-white px-3 py-1 text-[11.5px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setToast(`Exported ${filteredAudit.length} audit log entries.`)}
-                  className="rounded-full border border-[#414c3c]/60 bg-white px-3.5 py-1 text-[11px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
-                >
-                  Export
-                </button>
+          {data.staffUsers.length > 0 ? (
+            <div className="mt-4 border-t border-[#ebe0c9] pt-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8d887e]">
+                Assigned staff ({data.staffUsers.length})
+              </p>
+              <div className="mt-2 divide-y divide-[#ebe0c9]/60">
+                {data.staffUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-[12px]"
+                  >
+                    <div>
+                      <span className="font-medium text-[#1a1818]">{u.fullName}</span>
+                      <span className="ml-2 text-[#7b7b7b]">{u.email}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-[#f8f4ec] px-2.5 py-0.5 text-[11px] font-medium text-[#414c3c]">
+                        {u.roleLabel}
+                      </span>
+                      <span className="text-[11px] text-[#7b7b7b]">{u.outletName}</span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleToggleStaffActive(u.id, !u.isActive)}
+                        className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
+                          u.isActive
+                            ? "bg-[#dcfce7] text-[#15803d]"
+                            : "bg-[#f3f4f6] text-[#6b7280]"
+                        }`}
+                      >
+                        {u.isActive ? "Active" : "Inactive"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
+          ) : null}
+        </section>
 
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[540px] text-left text-[12.5px]">
+        {/* Live Audit Log */}
+        <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-[#1a1818]">Audit log</h2>
+            <div className="flex items-center gap-2">
+              <input
+                type="search"
+                aria-label="Search audit log"
+                value={auditSearch}
+                onChange={(e) => setAuditSearch(e.target.value)}
+                placeholder="Search audit log"
+                className="h-8 w-[185px] rounded-xl border border-[#e2ddd0] bg-[#fcfaf6] px-3 text-[12px] focus:border-[#414c3c] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleExportAudit}
+                className="cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-3.5 py-1 text-[11.5px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+              >
+                Export
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 overflow-x-auto">
+            {filteredAudit.length === 0 ? (
+              <p className="py-6 text-center text-[12px] text-[#7b7b7b]">
+                No audit log entries recorded yet.
+              </p>
+            ) : (
+              <table className="w-full min-w-[540px] text-left text-[12px]">
                 <thead>
-                  <tr className="border-b border-[#ebe0c9] text-[11px] font-medium text-[#8d887e]">
-                    <th className="pb-2 font-medium">When</th>
-                    <th className="pb-2 font-medium">Who</th>
-                    <th className="pb-2 font-medium">Action</th>
-                    <th className="pb-2 font-medium">Reason</th>
+                  <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
+                    <th className="pb-2">When</th>
+                    <th className="pb-2">Who</th>
+                    <th className="pb-2">Action</th>
+                    <th className="pb-2">Reason</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#ebe0c9]/70">
-                  {filteredAudit.slice(0, 7).map((row) => (
-                    <tr key={row.id}>
-                      <td className="py-2 text-[#7b7b7b] tabular-nums">{row.when}</td>
-                      <td className="py-2 font-medium text-[#1a1818]">{row.who}</td>
-                      <td className="py-2 text-[#1a1818]">{row.action}</td>
-                      <td className="py-2 text-[#5a6554]">{row.reason}</td>
+                  {filteredAudit.slice(0, 25).map((entry) => (
+                    <tr key={entry.id}>
+                      <td className="py-2 text-[#7b7b7b]">{entry.when}</td>
+                      <td className="py-2 font-medium text-[#1a1818]">{entry.who}</td>
+                      <td className="py-2 text-[#1a1818]">{entry.action}</td>
+                      <td className="py-2 text-[#5a6554]">{entry.reason}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            )}
           </div>
-
-          <p className="mt-2 text-[10.5px] text-[#8d887e]">
+          <p className="mt-2.5 text-[10.5px] text-[#8d887e]">
             Entries cannot be edited or deleted.
           </p>
         </section>
       </div>
 
       {/* Right Column */}
-      <aside
-        aria-label="Business rules and notification templates"
-        className="flex w-full shrink-0 flex-col gap-3 lg:w-[390px] xl:w-[420px]"
-      >
-        {/* Business Rules Card */}
-        <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3">
+      <aside className="space-y-3.5">
+        {/* Business rules */}
+        <section className="rounded-[18px] border border-[#ebe0c9] bg-white p-4">
           <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Business rules</h2>
-
-          <div className="mt-2 space-y-2">
+          <div className="mt-3 space-y-2.5">
             <div>
-              <label htmlFor="br-cutoff" className="block text-[10px] text-[#7b7b7b]">
+              <label className="block text-[10.5px] text-[#7b7b7b]">
                 Change and cancel cut-off
               </label>
               <input
-                id="br-cutoff"
                 type="text"
-                value={cutoff}
-                onChange={(e) => setCutoff(e.target.value)}
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                value={cutoffText}
+                onChange={(e) => setCutoffText(e.target.value)}
+                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="br-fee" className="block text-[10px] text-[#7b7b7b]">
-                  Cancellation fee
-                </label>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Cancellation fee (₹)</label>
                 <input
-                  id="br-fee"
-                  type="text"
-                  value={cancellationFee}
-                  onChange={(e) => setCancellationFee(e.target.value)}
-                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] tabular-nums focus:border-[#414c3c] focus:outline-none"
+                  type="number"
+                  min={0}
+                  value={cancelFee}
+                  onChange={(e) => setCancelFee(e.target.value)}
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
                 />
               </div>
               <div>
-                <label htmlFor="br-gst" className="block text-[10px] text-[#7b7b7b]">
-                  GST
-                </label>
+                <label className="block text-[10.5px] text-[#7b7b7b]">GST (%)</label>
                 <input
-                  id="br-gst"
-                  type="text"
-                  value={gst}
-                  onChange={(e) => setGst(e.target.value)}
-                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] tabular-nums focus:border-[#414c3c] focus:outline-none"
+                  type="number"
+                  min={0}
+                  max={28}
+                  value={gstPercent}
+                  onChange={(e) => setGstPercent(e.target.value)}
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="br-days" className="block text-[10px] text-[#7b7b7b]">
-                  Delivery days
-                </label>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Delivery days</label>
                 <input
-                  id="br-days"
                   type="text"
                   value={deliveryDays}
                   onChange={(e) => setDeliveryDays(e.target.value)}
-                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
                 />
               </div>
               <div>
-                <label htmlFor="br-pause" className="block text-[10px] text-[#7b7b7b]">
-                  Pause limit
-                </label>
+                <label className="block text-[10.5px] text-[#7b7b7b]">Pause limit</label>
                 <input
-                  id="br-pause"
                   type="text"
                   value={pauseLimit}
                   onChange={(e) => setPauseLimit(e.target.value)}
-                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#7b7b7b] focus:border-[#414c3c] focus:outline-none"
+                  className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
                 />
               </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between">
-                <label htmlFor="br-outlets" className="block text-[10px] text-[#7b7b7b]">
-                  Outlets
-                </label>
+                <span className="text-[10.5px] text-[#7b7b7b]">Outlets</span>
                 <Link
                   href="/settings/outlets"
                   className="text-[10.5px] font-medium text-[#414c3c] hover:underline"
@@ -464,47 +462,48 @@ export function SettingsView() {
                 </Link>
               </div>
               <input
-                id="br-outlets"
                 type="text"
-                value={outlets}
-                onChange={(e) => setOutlets(e.target.value)}
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+                readOnly
+                value={data.outletsSummary}
+                className="mt-0.5 w-full rounded-lg border border-[#e2ddd0] bg-[#fcfaf6] px-2.5 py-1.5 text-[12px] text-[#5a6554]"
               />
             </div>
 
             <div>
-              <label htmlFor="br-reason" className="block text-[10px] text-[#7b7b7b]">
-                Reason for change
-              </label>
+              <label className="block text-[10.5px] text-[#7b7b7b]">Reason for change</label>
               <input
-                id="br-reason"
                 type="text"
-                value={ruleReason}
+                value={rulesReason}
                 onChange={(e) => {
-                  setRuleReason(e.target.value);
-                  if (ruleError) setRuleError(null);
+                  setRulesReason(e.target.value);
+                  if (rulesError) setRulesError(null);
                 }}
                 placeholder="Add a reason for the audit log"
-                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[11.5px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
+                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1.5 text-[12px]"
               />
-              {ruleError ? (
-                <p role="alert" className="mt-1 text-[10.5px] font-medium text-[#dc2626]">
-                  {ruleError}
-                </p>
+              {rulesError ? (
+                <p className="mt-1 text-[11px] font-medium text-[#dc2626]">{rulesError}</p>
               ) : null}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-0.5">
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                onClick={handleSaveRules}
-                className="rounded-full bg-[#414c3c] py-1.5 text-[11.5px] font-medium text-white transition hover:bg-[#343d30]"
+                disabled={busy}
+                onClick={() => {
+                  if (!rulesReason.trim()) {
+                    setRulesError("A reason is required for the audit log.");
+                    return;
+                  }
+                  setConfirmRulesOpen(true);
+                }}
+                className="cursor-pointer rounded-full bg-[#414c3c] py-2 text-[12px] font-medium text-white hover:bg-[#343d30] disabled:opacity-50"
               >
                 Save rules
               </button>
               <Link
                 href="/menus"
-                className="rounded-full border border-[#414c3c]/60 bg-white py-1.5 text-center text-[11.5px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
+                className="rounded-full border border-[#d6cfc0] py-2 text-center text-[12px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
               >
                 Manage zones
               </Link>
@@ -512,211 +511,142 @@ export function SettingsView() {
           </div>
         </section>
 
-        {/* Notification Templates Card */}
-        <section className="flex-1 rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-3">
+        {/* Notification templates */}
+        <section className="rounded-[18px] border border-[#ebe0c9] bg-white p-4">
           <h2 className="text-[14.5px] font-semibold text-[#1a1818]">Notification templates</h2>
-
-          <div className="mt-1.5 divide-y divide-[#ebe0c9]/70">
-            {templates.map((tpl) => (
-              <div key={tpl.id} className="flex items-center justify-between gap-2 py-2">
+          <ul className="mt-2.5 divide-y divide-[#ebe0c9]/70">
+            {data.notificationTemplates.map((t) => (
+              <li key={t.id} className="flex items-center justify-between py-2">
                 <div>
-                  <p className="text-[12.5px] font-medium text-[#1a1818]">{tpl.name}</p>
-                  <p className="text-[10.5px] text-[#8d887e]">{tpl.channel}</p>
+                  <p className="text-[12px] font-medium text-[#1a1818]">{t.name}</p>
+                  <p className="text-[10.5px] text-[#7b7b7b]">{t.channel}</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setEditingTemplate(tpl)}
-                  className="rounded-full border border-[#414c3c]/60 bg-white px-3.5 py-1 text-[11px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec]"
+                  onClick={() => {
+                    setEditingTemplate(t);
+                    setTemplateChannel(t.channel);
+                  }}
+                  className="cursor-pointer rounded-full border border-[#d6cfc0] px-3 py-1 text-[11px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
                 >
                   Edit
                 </button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       </aside>
 
-      {/* Template Edit Modal */}
-      {editingTemplate ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
-        >
-          <div className="w-full max-w-sm rounded-[18px] border border-[#ebe0c9] bg-white p-5 shadow-lg">
-            <h3 className="text-[15px] font-semibold text-[#1a1818]">{editingTemplate.name}</h3>
-            <label htmlFor="tpl-channel" className="mt-3 block text-[11px] text-[#7b7b7b]">
-              Channel (WhatsApp / Email / SMS)
-            </label>
-            <input
-              id="tpl-channel"
-              type="text"
-              value={editingTemplate.channel}
-              onChange={(e) =>
-                setEditingTemplate({ ...editingTemplate, channel: e.target.value })
-              }
-              className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setEditingTemplate(null)}
-                className="rounded-full border border-[#d6cfc0] px-4 py-1.5 text-[11.5px] font-medium text-[#1a1818]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTemplates((prev) =>
-                    prev.map((t) => (t.id === editingTemplate.id ? editingTemplate : t)),
-                  );
-                  setToast(`Updated channel for "${editingTemplate.name}".`);
-                  setEditingTemplate(null);
-                }}
-                className="rounded-full bg-[#414c3c] px-4 py-1.5 text-[11.5px] font-medium text-white"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Popup - Save business rules */}
+      {/* Confirm Save Rules */}
       <ConfirmModal
-        open={showRulesModal}
-        title="Save these business rules?"
-        description="They apply to changes made from now on. Paid subscriptions are not changed."
-        requireReason
-        reasonLabel="Reason (required)"
-        reasonPlaceholder="Why are the rules changing?"
-        reasonValue={ruleReason}
-        onReasonChange={(val) => {
-          setRuleReason(val);
-          if (modalError) setModalError(null);
-        }}
-        errorMessage={modalError}
+        open={confirmRulesOpen}
+        title="Save updated business rules?"
+        description="Updates business_settings and writes an immutable entry to audit_logs."
         cancelLabel="Cancel"
-        confirmLabel="Save rules"
+        confirmLabel={busy ? "Saving..." : "Save rules"}
         variant="primary"
         onCancel={() => {
-          setShowRulesModal(false);
-          setModalError(null);
+          if (!busy) setConfirmRulesOpen(false);
         }}
-        onConfirm={executeSaveRules}
+        onConfirm={() => void saveBusinessRules()}
       />
 
-      {/* Popup - Add user */}
+      {/* Edit Notification Template Channel */}
       <FormModal
-        open={showAddUserModal}
-        title="Add a team member"
-        cancelLabel="Cancel"
-        submitLabel="Send invite"
-        onCancel={() => {
-          setShowAddUserModal(false);
-          setUserModalError(null);
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!userFullName.trim() || !userEmail.trim() || !userRole) {
-            setUserModalError("Please fill in full name, work email, and role.");
-            return;
-          }
-          setAuditLog((prev) => [
-            {
-              id: `AU-${prev.length + 1}`,
-              when: "Just now",
-              who: "Priya Nair",
-              action: `Invited ${userFullName.trim()} (${userRole})`,
-              reason: `Outlet: ${userOutlet}`,
-            },
-            ...prev,
-          ]);
-          showAdminToast(
-            "Invite sent",
-            "They set their own password from the email.",
-          );
-          setToast(`Invite sent to ${userFullName.trim()} (${userRole}).`);
-          setUserFullName("");
-          setUserEmail("");
-          setUserRole("");
-          setUserModalError(null);
-          setShowAddUserModal(false);
-        }}
+        open={Boolean(editingTemplate)}
+        title={`Edit ${editingTemplate?.name ?? "template"}`}
+        submitLabel={busy ? "Saving..." : "Save"}
+        onCancel={() => setEditingTemplate(null)}
+        onSubmit={(e) => void saveTemplateChannel(e)}
       >
         <div>
-          <label htmlFor="add-user-name" className="block text-[11px] text-[#7b7b7b]">
-            Full name *
+          <label className="block text-[11.5px] font-medium text-[#1a1818]">
+            Notification channel
           </label>
-          <input
-            id="add-user-name"
-            type="text"
-            value={userFullName}
-            onChange={(e) => setUserFullName(e.target.value)}
-            placeholder="Name"
-            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-          />
+          <select
+            value={templateChannel}
+            onChange={(e) => setTemplateChannel(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
+          >
+            <option value="In-app">In-app</option>
+            <option value="In-app + Email">In-app + Email</option>
+            <option value="In-app + WhatsApp (DEMO)">In-app + WhatsApp (DEMO)</option>
+            <option value="Disabled">Disabled</option>
+          </select>
         </div>
+      </FormModal>
 
-        <div>
-          <label htmlFor="add-user-email" className="block text-[11px] text-[#7b7b7b]">
-            Work email *
-          </label>
-          <input
-            id="add-user-email"
-            type="email"
-            value={userEmail}
-            onChange={(e) => setUserEmail(e.target.value)}
-            placeholder="name@company.com"
-            className="mt-1 w-full rounded-xl border border-[#d6cfc0] px-3 py-2 text-[12px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:outline-none"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
+      {/* Add Staff User */}
+      <FormModal
+        open={addUserOpen}
+        title="Add staff user"
+        submitLabel={busy ? "Adding..." : "Add user"}
+        onCancel={() => {
+          if (!busy) setAddUserOpen(false);
+        }}
+        onSubmit={(e) => void handleAddStaffUser(e)}
+      >
+        <div className="space-y-3">
           <div>
-            <label htmlFor="add-user-role" className="block text-[11px] text-[#7b7b7b]">
+            <label className="block text-[11.5px] font-medium text-[#1a1818]">
+              Full name *
+            </label>
+            <input
+              type="text"
+              required
+              value={staffName}
+              onChange={(e) => setStaffName(e.target.value)}
+              placeholder="e.g. Priya Nair"
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11.5px] font-medium text-[#1a1818]">
+              Staff email *
+            </label>
+            <input
+              type="email"
+              required
+              value={staffEmail}
+              onChange={(e) => setStaffEmail(e.target.value)}
+              placeholder="e.g. priya@drdiet.fit"
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11.5px] font-medium text-[#1a1818]">
               Role *
             </label>
             <select
-              id="add-user-role"
-              value={userRole}
-              onChange={(e) => setUserRole(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+              value={staffRoleCode}
+              onChange={(e) => setStaffRoleCode(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
             >
-              <option value="">Choose a role</option>
-              <option value="Support">Support</option>
-              <option value="Kitchen">Kitchen</option>
-              <option value="Delivery">Delivery</option>
-              <option value="Finance">Finance</option>
-              <option value="Business Admin">Business Admin</option>
-              <option value="Super Admin">Super Admin</option>
+              {data.roles.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
             </select>
           </div>
           <div>
-            <label htmlFor="add-user-outlet" className="block text-[11px] text-[#7b7b7b]">
-              Outlet *
+            <label className="block text-[11.5px] font-medium text-[#1a1818]">
+              Outlet scope
             </label>
             <select
-              id="add-user-outlet"
-              value={userOutlet}
-              onChange={(e) => setUserOutlet(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#d6cfc0] bg-white px-3 py-2 text-[12px] text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
+              value={staffOutletId}
+              onChange={(e) => setStaffOutletId(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
             >
-              <option value="HSR Layout">HSR Layout</option>
-              <option value="Indiranagar">Indiranagar</option>
-              <option value="Koramangala">Koramangala</option>
+              <option value="">All Outlets</option>
+              {data.outlets.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
             </select>
           </div>
         </div>
-
-        <p className="text-[11px] text-[#8d887e]">
-          The role decides which screens they can open.
-        </p>
-
-        {userModalError ? (
-          <p className="text-[11px] font-medium text-[#dc2626]">{userModalError}</p>
-        ) : null}
       </FormModal>
     </div>
   );

@@ -76,25 +76,60 @@ export const EngagementModel = {
     comment?: string;
   }): Promise<MealRatingItem> {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const { data: existing } = await supabase
       .from("meal_ratings")
-      .upsert(
+      .select("id")
+      .eq("customer_id", params.customerId)
+      .eq("meal_order_id", params.orderId)
+      .maybeSingle();
+
+    const payload = {
+      customer_id: params.customerId,
+      meal_order_id: params.orderId,
+      meal_id: params.mealId,
+      stars: params.stars,
+      tags: params.tags,
+      comment: params.comment ?? null,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = existing
+      ? await supabase
+          .from("meal_ratings")
+          .update(payload)
+          .eq("id", existing.id)
+          .select("id, customer_id, meal_order_id, meal_id, stars, tags, comment, created_at")
+          .single()
+      : await supabase
+          .from("meal_ratings")
+          .insert(payload)
+          .select("id, customer_id, meal_order_id, meal_id, stars, tags, comment, created_at")
+          .single();
+
+    if (error || !data) {
+      throw new Error(error?.message ?? "Could not save rating.");
+    }
+
+    if (params.mealId) {
+      const admin = createSupabaseAdminClient();
+      const reviewComment = [
+        params.tags.length > 0 ? params.tags.join(", ") : "",
+        params.comment?.trim() ?? "",
+      ]
+        .filter(Boolean)
+        .join(" — ");
+
+      await admin.from("customer_reviews").upsert(
         {
           customer_id: params.customerId,
           meal_order_id: params.orderId,
           meal_id: params.mealId,
-          stars: params.stars,
-          tags: params.tags,
-          comment: params.comment ?? null,
-          updated_at: new Date().toISOString(),
+          rating: params.stars,
+          comment: reviewComment || null,
+          moderation_status: "pending",
         },
-        { onConflict: "customer_id,meal_order_id" }
-      )
-      .select("id, customer_id, meal_order_id, meal_id, stars, tags, comment, created_at")
-      .single();
-
-    if (error || !data) {
-      throw new Error(error?.message ?? "Could not save rating.");
+        { onConflict: "meal_order_id" }
+      );
     }
 
     return {

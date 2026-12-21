@@ -76,7 +76,7 @@ export function MealCatalogueView({ result, isPersonalised, search }: MealCatalo
               >
                 <div className="space-y-3">
                   <Link
-                    href={`/meals/${meal.id}`}
+                    href={`/meals/${meal.slug}`}
                     className="relative block h-[170px] w-full overflow-hidden rounded-[10px] bg-[#f8f4ec]"
                   >
                     <Image
@@ -96,7 +96,7 @@ export function MealCatalogueView({ result, isPersonalised, search }: MealCatalo
                       {meal.diet.name} · {meal.cuisine.name}
                     </p>
                     <h2 className="text-[18px] leading-[24px] font-medium text-[#1a1818]">
-                      <Link href={`/meals/${meal.id}`} className="hover:underline">
+                      <Link href={`/meals/${meal.slug}`} className="hover:underline">
                         {meal.name}
                       </Link>
                     </h2>
@@ -144,7 +144,7 @@ export function MealCatalogueView({ result, isPersonalised, search }: MealCatalo
 
                 <div className="mt-4 border-t border-[#ebe0c9] pt-3">
                   <Link
-                    href={`/meals/${meal.id}`}
+                    href={`/meals/${meal.slug}`}
                     className="inline-flex items-center gap-1 text-[13px] font-medium text-[#414c3c] hover:underline"
                   >
                     <span>View nutrition &amp; swaps</span>

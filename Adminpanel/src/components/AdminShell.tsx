@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AdminToastContainer } from "@/components/AdminToast";
+import { AdminShellProvider, type ShellOutlet } from "@/components/AdminOutletContext";
+import type { ShellRoleDto } from "@/services/roles.service";
 
 export interface AdminNavItem {
   href: string;
@@ -11,118 +13,43 @@ export interface AdminNavItem {
   badge?: number;
 }
 
-export type AdminRole =
-  | "Business Admin"
-  | "Super Admin"
-  | "Support"
-  | "Kitchen"
-  | "Delivery"
-  | "Finance";
+export type AdminRole = string;
 
-interface RoleConfig {
-  label: AdminRole;
-  userName: string;
-  defaultHref: string;
-  defaultLabel: string;
-  allowedHrefs: string[];
-  canSwitchOutlet: boolean;
-}
-
-const ROLE_CONFIGS: Record<AdminRole, RoleConfig> = {
-  "Business Admin": {
-    label: "Business Admin",
-    userName: "Priya Nair",
-    defaultHref: "/",
-    defaultLabel: "Overview",
-    allowedHrefs: [
-      "/",
-      "/cancellations",
-      "/subscriptions",
-      "/orders",
-      "/meals",
-      "/menus",
-      "/pricing",
-      "/coupons",
-      "/customers",
-      "/payments",
-      "/support",
-      "/delivery",
-      "/settings",
-      "/reports",
-      "/kitchen",
-    ],
-    canSwitchOutlet: true,
-  },
-  "Super Admin": {
-    label: "Super Admin",
-    userName: "Priya Nair",
-    defaultHref: "/",
-    defaultLabel: "Overview",
-    allowedHrefs: [
-      "/",
-      "/cancellations",
-      "/subscriptions",
-      "/orders",
-      "/meals",
-      "/menus",
-      "/pricing",
-      "/coupons",
-      "/customers",
-      "/payments",
-      "/support",
-      "/delivery",
-      "/settings",
-      "/reports",
-      "/kitchen",
-    ],
-    canSwitchOutlet: true,
-  },
-  Support: {
-    label: "Support",
-    userName: "Priya Nair",
-    defaultHref: "/support",
-    defaultLabel: "Support",
-    allowedHrefs: ["/customers", "/subscriptions", "/orders", "/delivery", "/support"],
-    canSwitchOutlet: false,
-  },
-  Kitchen: {
-    label: "Kitchen",
-    userName: "Priya Nair",
-    defaultHref: "/kitchen",
-    defaultLabel: "Kitchen",
-    allowedHrefs: ["/orders", "/kitchen"],
-    canSwitchOutlet: false,
-  },
-  Delivery: {
-    label: "Delivery",
-    userName: "Priya Nair",
-    defaultHref: "/delivery",
-    defaultLabel: "Delivery",
-    allowedHrefs: ["/orders", "/delivery", "/customers"],
-    canSwitchOutlet: false,
-  },
-  Finance: {
-    label: "Finance",
-    userName: "Priya Nair",
-    defaultHref: "/payments",
-    defaultLabel: "Payments & wallet",
-    allowedHrefs: ["/cancellations", "/subscriptions", "/customers", "/payments"],
-    canSwitchOutlet: false,
-  },
+const DEFAULT_FALLBACK_ROLE: ShellRoleDto = {
+  code: "business_admin",
+  label: "Business Admin",
+  description: "Manages catalogue, pricing, coupons, and settings",
+  userName: "Business Admin",
+  staffUserId: null,
+  assignedOutletId: null,
+  assignedOutletName: null,
+  defaultHref: "/",
+  defaultLabel: "Overview",
+  allowedHrefs: [
+    "/",
+    "/cancellations",
+    "/subscriptions",
+    "/orders",
+    "/meals",
+    "/menus",
+    "/pricing",
+    "/coupons",
+    "/customers",
+    "/payments",
+    "/support",
+    "/delivery",
+    "/settings",
+    "/reports",
+    "/kitchen",
+  ],
+  canSwitchOutlet: true,
 };
 
-const ROLE_ORDER: AdminRole[] = [
-  "Business Admin",
-  "Support",
-  "Kitchen",
-  "Delivery",
-  "Finance",
-  "Super Admin",
-];
+const FALLBACK_ROLES: ShellRoleDto[] = [DEFAULT_FALLBACK_ROLE];
 
 const NAV_ITEMS: AdminNavItem[] = [
   { href: "/", label: "Overview" },
-  { href: "/cancellations", label: "Cancellation approvals", badge: 4 },
+  { href: "/cancellations", label: "Cancellation approvals" },
   { href: "/subscriptions", label: "Subscriptions" },
   { href: "/orders", label: "Daily orders" },
   { href: "/meals", label: "Catalogue" },
@@ -138,7 +65,25 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: "/kitchen", label: "Kitchen" },
 ];
 
-const OUTLETS = ["HSR Layout", "Indiranagar", "Koramangala", "All Outlets"];
+function formatClientIstHeaderTime(): string {
+  const now = new Date();
+  const datePart = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(now);
+  const timePart = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+    .format(now)
+    .toUpperCase();
+  return `${datePart} · updated ${timePart}`;
+}
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/": {
@@ -151,15 +96,15 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/subscriptions": {
     title: "Subscriptions",
-    subtitle: "164 subscriptions · 128 active",
+    subtitle: "Customer meal subscriptions · live status and actions",
   },
   "/orders": {
     title: "Daily orders",
-    subtitle: "Wednesday, 27 January 2027 · as of 11:40 AM",
+    subtitle: "Live kitchen & dispatch schedule (IST)",
   },
   "/meals": {
     title: "Catalogue",
-    subtitle: "24 meals · 19 published",
+    subtitle: "Meals, nutrition, allergens and availability",
   },
   "/meals/new": {
     title: "Add meal",
@@ -175,7 +120,7 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/menus": {
     title: "Menus",
-    subtitle: "Weekly menu and availability · HSR Layout",
+    subtitle: "Weekly menu, dispatch windows and delivery zones",
   },
   "/pricing": {
     title: "Pricing",
@@ -183,11 +128,11 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/coupons": {
     title: "Coupons",
-    subtitle: "1 active · 1 scheduled · 1 expired",
+    subtitle: "Manage promo codes, discounts and usage limits",
   },
   "/customers": {
     title: "Customers",
-    subtitle: "212 customers · 18 new in January",
+    subtitle: "Profiles, dietary restrictions, subscriptions and wallet balances",
   },
   "/payments": {
     title: "Payments & wallet",
@@ -195,7 +140,7 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/support": {
     title: "Support",
-    subtitle: "3 open · 1 waiting on customer",
+    subtitle: "Customer tickets, replies and internal notes",
   },
   "/support/reviews": {
     title: "Meal reviews",
@@ -203,7 +148,7 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/delivery": {
     title: "Delivery",
-    subtitle: "Wednesday, 27 January 2027 · as of 11:40 AM",
+    subtitle: "Live dispatch groups, bookings and manual fallback",
   },
   "/settings": {
     title: "Settings & audit",
@@ -215,19 +160,19 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/reports": {
     title: "Reports",
-    subtitle: "1–27 January 2027 · HSR Layout",
+    subtitle: "Live acquisition, subscriptions, revenue and operations metrics",
   },
   "/reports/failed-deliveries": {
     title: "Failed deliveries",
-    subtitle: "Reports › Operations › 1–27 January 2027 · 14 failed",
+    subtitle: "Reports › Operations › Live failed delivery records",
   },
   "/kitchen": {
     title: "Kitchen",
-    subtitle: "Production for Wednesday, 27 January 2027 · updated 11:40 AM",
+    subtitle: "Live kitchen production, allergens and cut-offs (IST)",
   },
 };
 
-const ROLE_STORAGE_KEY = "drdiet_admin_role";
+const ROLE_STORAGE_KEY = "drdiet_admin_role_code";
 const ROLE_CHANGE_EVENT = "drdiet-admin-role-change";
 
 function subscribeToRole(callback: () => void): () => void {
@@ -239,20 +184,18 @@ function subscribeToRole(callback: () => void): () => void {
   };
 }
 
-function getClientRole(): AdminRole {
+function getClientRoleCode(): string {
   try {
-    const saved = window.localStorage.getItem(ROLE_STORAGE_KEY) as AdminRole | null;
-    if (saved && saved in ROLE_CONFIGS) {
-      return saved;
-    }
+    const saved = window.localStorage.getItem(ROLE_STORAGE_KEY);
+    if (saved) return saved;
   } catch {
     // Ignore storage access errors
   }
-  return "Business Admin";
+  return "business_admin";
 }
 
-function getServerRole(): AdminRole {
-  return "Business Admin";
+function getServerRoleCode(): string {
+  return "business_admin";
 }
 
 function getInitials(name: string): string {
@@ -268,27 +211,89 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [outlet, setOutlet] = useState("HSR Layout");
-  const role = useSyncExternalStore(subscribeToRole, getClientRole, getServerRole);
+  const [selectedOutletId, setSelectedOutletId] = useState<string>("all");
+  const [outlets, setOutlets] = useState<ShellOutlet[]>([]);
+  const [roles, setRoles] = useState<ShellRoleDto[]>(FALLBACK_ROLES);
+  const [pendingCancellations, setPendingCancellations] = useState<number>(0);
+  const [liveHeaderSubtitle, setLiveHeaderSubtitle] = useState<string>("Live operations overview");
+  const roleCode = useSyncExternalStore(subscribeToRole, getClientRoleCode, getServerRoleCode);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [topRoleMenuOpen, setTopRoleMenuOpen] = useState(false);
+
+  const refreshShellMeta = useCallback(async () => {
+    try {
+      const res = await fetch("/api/shell", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        outlets?: ShellOutlet[];
+        pendingCancellations?: number;
+        roles?: ShellRoleDto[];
+      };
+      if (Array.isArray(json.outlets)) {
+        setOutlets(json.outlets);
+      }
+      if (typeof json.pendingCancellations === "number") {
+        setPendingCancellations(json.pendingCancellations);
+      }
+      if (Array.isArray(json.roles) && json.roles.length > 0) {
+        setRoles(json.roles);
+      }
+      setLiveHeaderSubtitle(formatClientIstHeaderTime());
+    } catch {
+      // Ignore transient network errors on shell polling
+    }
+  }, []);
+
+  useEffect(() => {
+    const initTimer = window.setTimeout(() => {
+      void refreshShellMeta();
+    }, 0);
+    const interval = window.setInterval(() => {
+      void refreshShellMeta();
+    }, 30000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(interval);
+    };
+  }, [refreshShellMeta]);
 
   if (pathname === "/login") {
     return <>{children}</>;
   }
 
-  const roleConfig = ROLE_CONFIGS[role];
+  const roleConfig =
+    roles.find((r) => r.code === roleCode) ?? roles[0] ?? DEFAULT_FALLBACK_ROLE;
   const visibleNavItems = roleConfig.allowedHrefs
     .map((href) => NAV_ITEMS.find((item) => item.href === href))
     .filter((item): item is AdminNavItem => Boolean(item));
 
-  const handleSelectRole = (nextRole: AdminRole) => {
-    const nextConfig = ROLE_CONFIGS[nextRole];
+  const effectiveOutletId =
+    !roleConfig.canSwitchOutlet && roleConfig.assignedOutletId
+      ? roleConfig.assignedOutletId
+      : selectedOutletId;
+
+  const handleSignOut = async () => {
     setRoleMenuOpen(false);
     setTopRoleMenuOpen(false);
     setDrawerOpen(false);
     try {
-      window.localStorage.setItem(ROLE_STORAGE_KEY, nextRole);
+      await fetch("/api/auth/logout", { method: "POST" });
+      window.localStorage.removeItem(ROLE_STORAGE_KEY);
+    } catch {
+      // Ignore errors on sign out
+    }
+    router.push("/login");
+    router.refresh();
+  };
+
+  const handleSelectRole = (nextRoleCode: string) => {
+    const nextConfig =
+      roles.find((r) => r.code === nextRoleCode) ?? roles[0] ?? DEFAULT_FALLBACK_ROLE;
+    setRoleMenuOpen(false);
+    setTopRoleMenuOpen(false);
+    setDrawerOpen(false);
+    try {
+      window.localStorage.setItem(ROLE_STORAGE_KEY, nextConfig.code);
       window.dispatchEvent(new Event(ROLE_CHANGE_EVENT));
     } catch {
       // Ignore storage access errors
@@ -301,10 +306,31 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const meta = PAGE_META[pathname] ?? {
-    title: "Admin Console",
-    subtitle: "Dr. Diet Operations",
-  };
+  const navItemsWithBadges = visibleNavItems.map((item) =>
+    item.href === "/cancellations"
+      ? { ...item, badge: pendingCancellations > 0 ? pendingCancellations : undefined }
+      : item,
+  );
+
+  const selectedOutletName =
+    effectiveOutletId === "all"
+      ? "All Outlets"
+      : (roleConfig.assignedOutletName ??
+          outlets.find((o) => o.id === effectiveOutletId)?.name ??
+          "All Outlets");
+
+  const meta =
+    pathname === "/"
+      ? { title: "Overview", subtitle: liveHeaderSubtitle }
+      : pathname === "/cancellations"
+        ? {
+            title: "Cancellation approvals",
+            subtitle: `${pendingCancellations} request${pendingCancellations === 1 ? "" : "s"} waiting · every customer cancellation needs admin approval`,
+          }
+        : (PAGE_META[pathname] ?? {
+            title: "Admin Console",
+            subtitle: "Dr. Diet Operations",
+          });
 
   const isRouteAllowed = roleConfig.allowedHrefs.some((href) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href),
@@ -314,8 +340,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[#f8f4ec] text-[#1a1818] md:flex">
       {/* Desktop Dark Olive Sidebar matching Figma (sticky, never scrolls away) */}
-      <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col justify-between overflow-y-auto bg-[#414c3c] px-3 py-3.5 text-[#f8f4ec] md:flex">
-        <div className="space-y-3.5">
+      <aside className="sticky top-0 hidden h-screen w-[244px] shrink-0 flex-col justify-between overflow-y-auto bg-[#414c3c] px-3 py-4 text-[#f8f4ec] md:flex">
+        <div className="space-y-4">
           <Link href={roleConfig.defaultHref} className="block px-3">
             <p className="text-[19px] leading-[22px] font-semibold tracking-tight text-white">
               DR DIET
@@ -323,15 +349,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <p className="mt-0.5 text-[11px] font-medium text-[#e2e573]">Admin console</p>
           </Link>
 
-          <nav aria-label="Admin navigation" className="space-y-0.5">
-            {visibleNavItems.map((item) => {
+          <nav aria-label="Admin navigation" className="space-y-1">
+            {navItemsWithBadges.map((item) => {
               const active =
                 item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center justify-between rounded-full px-3.5 py-1.5 text-[12.5px] transition ${
+                  className={`flex items-center justify-between rounded-full px-3.5 py-2 text-[14px] leading-snug transition ${
                     active
                       ? "bg-[#e2e573] font-medium text-[#1a1818]"
                       : "text-[#f8f4ec]/90 hover:bg-white/10 hover:text-white"
@@ -356,33 +382,33 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 Switch role view
               </p>
               <div className="space-y-0.5">
-                {ROLE_ORDER.map((r) => {
-                  const selected = r === role;
+                {roles.map((r) => {
+                  const selected = r.code === roleConfig.code;
                   return (
                     <button
-                      key={r}
+                      key={r.code}
                       type="button"
-                      onClick={() => handleSelectRole(r)}
+                      onClick={() => handleSelectRole(r.code)}
                       className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[12px] transition ${
                         selected
                           ? "bg-[#e2e573] font-medium text-[#1a1818]"
                           : "text-[#f8f4ec]/90 hover:bg-white/10 hover:text-white"
                       }`}
                     >
-                      <span>{r}</span>
+                      <span className="truncate">{r.label}</span>
                       {selected ? <span className="text-[10px]">Active</span> : null}
                     </button>
                   );
                 })}
               </div>
               <div className="my-1 border-t border-white/10" />
-              <Link
-                href="/login"
-                onClick={() => setRoleMenuOpen(false)}
-                className="block rounded-xl px-2.5 py-1.5 text-[12px] text-[#f8f4ec]/80 transition hover:bg-white/10 hover:text-white"
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="block w-full cursor-pointer rounded-xl px-2.5 py-1.5 text-left text-[12px] text-[#f8f4ec]/80 transition hover:bg-white/10 hover:text-white"
               >
                 Sign out
-              </Link>
+              </button>
             </div>
           ) : null}
 
@@ -396,7 +422,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <div className="min-w-0">
               <p className="truncate text-[12.5px] font-medium text-white">{roleConfig.userName}</p>
               <p className="truncate text-[11px] text-[#f8f4ec]/70">
-                {roleConfig.label} · sample user
+                {roleConfig.label}
               </p>
             </div>
             <span className="ml-2 text-[10px] text-[#f8f4ec]/60">
@@ -432,7 +458,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
             {pathname === "/support" &&
-            (role === "Business Admin" || role === "Super Admin") ? (
+            (roleConfig.code === "business_admin" || roleConfig.code === "super_admin") ? (
               <Link
                 href="/support/reviews"
                 className="hidden rounded-full border border-[#414c3c]/60 bg-white px-4 py-1.5 text-[12px] font-medium text-[#1a1818] transition hover:bg-[#f8f4ec] sm:inline-block"
@@ -445,13 +471,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <div className="relative hidden sm:block">
                 <select
                   aria-label="Select outlet"
-                  value={outlet}
-                  onChange={(e) => setOutlet(e.target.value)}
+                  value={selectedOutletId}
+                  onChange={(e) => setSelectedOutletId(e.target.value)}
                   className="cursor-pointer appearance-none rounded-full border border-[#d6cfc0] bg-white py-1.5 pr-7 pl-3.5 text-[12px] font-medium text-[#1a1818] focus:border-[#414c3c] focus:outline-none"
                 >
-                  {OUTLETS.map((o) => (
-                    <option key={o} value={o}>
-                      Outlet: {o}
+                  <option value="all">Outlet: All Outlets</option>
+                  {outlets.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      Outlet: {o.name}
                     </option>
                   ))}
                 </select>
@@ -461,12 +488,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </div>
             ) : (
               <span className="hidden rounded-full border border-[#d6cfc0] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1a1818] sm:inline-block">
-                Outlet: {outlet}
+                Outlet: {selectedOutletName}
               </span>
             )}
 
-            <span className="hidden rounded-full bg-[#fef3c7] px-2.5 py-1 text-[11px] font-medium text-[#92400e] sm:inline-block">
-              Sample data
+            <span className="hidden items-center gap-1.5 rounded-full bg-[#e8f5e9] px-2.5 py-1 text-[11px] font-medium text-[#15803d] sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#15803d]" />
+              Live
             </span>
 
             <div className="relative">
@@ -491,33 +519,44 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   </div>
                   <div className="my-1 border-t border-[#ebe0c9]" />
                   <div className="space-y-0.5">
-                    {ROLE_ORDER.map((r) => {
-                      const selected = r === role;
+                    {roles.map((r) => {
+                      const selected = r.code === roleConfig.code;
                       return (
                         <button
-                          key={r}
+                          key={r.code}
                           type="button"
-                          onClick={() => handleSelectRole(r)}
+                          onClick={() => handleSelectRole(r.code)}
                           className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[12px] transition ${
                             selected
                               ? "bg-[#414c3c] font-medium text-white"
                               : "text-[#1a1818] hover:bg-[#f8f4ec]"
                           }`}
                         >
-                          <span>{r}</span>
+                          <div className="min-w-0">
+                            <span className="block truncate">{r.label}</span>
+                            {r.staffUserId ? (
+                              <span
+                                className={`block truncate text-[10px] ${
+                                  selected ? "text-white/75" : "text-[#7b7b7b]"
+                                }`}
+                              >
+                                {r.userName}
+                              </span>
+                            ) : null}
+                          </div>
                           {selected ? <span className="text-[10px]">Active</span> : null}
                         </button>
                       );
                     })}
                   </div>
                   <div className="my-1 border-t border-[#ebe0c9]" />
-                  <Link
-                    href="/login"
-                    onClick={() => setTopRoleMenuOpen(false)}
-                    className="block rounded-xl px-2.5 py-1.5 text-[12px] text-[#7b7b7b] transition hover:bg-[#f8f4ec] hover:text-[#1a1818]"
+                  <button
+                    type="button"
+                    onClick={() => void handleSignOut()}
+                    className="block w-full cursor-pointer rounded-xl px-2.5 py-1.5 text-left text-[12px] text-[#7b7b7b] transition hover:bg-[#f8f4ec] hover:text-[#1a1818]"
                   >
                     Sign out
-                  </Link>
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -532,23 +571,23 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           >
             <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-white/15 pb-2.5">
               <span className="text-[11px] text-[#f8f4ec]/80">
-                Role: <strong className="text-white">{role}</strong>
+                Role: <strong className="text-white">{roleConfig.label}</strong>
               </span>
               <select
                 aria-label="Switch role"
-                value={role}
-                onChange={(e) => handleSelectRole(e.target.value as AdminRole)}
+                value={roleConfig.code}
+                onChange={(e) => handleSelectRole(e.target.value)}
                 className="rounded-full border border-white/25 bg-[#333c2f] px-3 py-1 text-[11px] font-medium text-white focus:outline-none"
               >
-                {ROLE_ORDER.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
+                {roles.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.label}
                   </option>
                 ))}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {visibleNavItems.map((item) => {
+              {navItemsWithBadges.map((item) => {
                 const active =
                   item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
                 return (
@@ -576,31 +615,41 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         ) : null}
 
         <main className="flex-1 p-4 lg:px-5 lg:py-3.5">
-          {isRouteAllowed ? (
-            children
-          ) : (
-            <div className="flex min-h-[calc(100vh-116px)] items-center justify-center rounded-[18px] border border-[#ebe0c9] bg-white px-6 py-12">
-              <div className="max-w-sm text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#fef3c7] text-[18px] font-semibold text-[#b45309]">
-                  ✕
+          <AdminShellProvider
+            value={{
+              selectedOutletId: effectiveOutletId,
+              setSelectedOutletId,
+              outlets,
+              pendingCancellations,
+              refreshShellMeta,
+            }}
+          >
+            {isRouteAllowed ? (
+              children
+            ) : (
+              <div className="flex min-h-[calc(100vh-116px)] items-center justify-center rounded-[18px] border border-[#ebe0c9] bg-white px-6 py-12">
+                <div className="max-w-sm text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#fef3c7] text-[18px] font-semibold text-[#b45309]">
+                    ✕
+                  </div>
+                  <h2 className="mt-4 text-[16px] font-semibold text-[#1a1818]">
+                    You can&apos;t open this page
+                  </h2>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#7b7b7b]">
+                    Your role does not include {friendlyPageName}.
+                    <br />
+                    Ask a Super Admin if you need access.
+                  </p>
+                  <Link
+                    href={roleConfig.defaultHref}
+                    className="mt-5 inline-flex items-center justify-center rounded-full bg-[#414c3c] px-6 py-2.5 text-[12.5px] font-medium text-white transition hover:bg-[#353f31]"
+                  >
+                    Go to {roleConfig.defaultLabel}
+                  </Link>
                 </div>
-                <h2 className="mt-4 text-[16px] font-semibold text-[#1a1818]">
-                  You can&apos;t open this page
-                </h2>
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#7b7b7b]">
-                  Your role does not include {friendlyPageName}.
-                  <br />
-                  Ask a Super Admin if you need access.
-                </p>
-                <Link
-                  href={roleConfig.defaultHref}
-                  className="mt-5 inline-flex items-center justify-center rounded-full bg-[#414c3c] px-6 py-2.5 text-[12.5px] font-medium text-white transition hover:bg-[#353f31]"
-                >
-                  Go to {roleConfig.defaultLabel}
-                </Link>
               </div>
-            </div>
-          )}
+            )}
+          </AdminShellProvider>
         </main>
         <AdminToastContainer />
       </div>

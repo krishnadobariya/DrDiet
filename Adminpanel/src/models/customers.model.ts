@@ -1,0 +1,320 @@
+import "server-only";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getIstDateString } from "@/lib/time";
+
+export async function listCustomersRaw(outletId: string | null) {
+  const supabase = createSupabaseAdminClient();
+  const todayIst = getIstDateString();
+
+  const [
+    customersRes,
+    profilesRes,
+    prefsRes,
+    allergensRes,
+    restrictionsRes,
+    addressesRes,
+    subsRes,
+    cancelsRes,
+    ordersRes,
+    paymentsRes,
+    walletsRes,
+    walletTxRes,
+    ticketsRes,
+    deletedSettingRes,
+  ] = await Promise.all([
+    supabase
+      .from("customers")
+      .select("id, full_name, email, phone, status, created_at")
+      .neq("status", "deleted")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("customer_profiles")
+      .select("customer_id, spice_level, nutrition_goals ( name ), dietary_preferences ( name )"),
+    supabase
+      .from("customer_preferences")
+      .select("customer_id, disliked_ingredients"),
+    supabase
+      .from("customer_allergens")
+      .select("customer_id, allergens ( name )"),
+    supabase
+      .from("customer_ingredient_restrictions")
+      .select("customer_id, restriction_type, ingredients ( name )"),
+    supabase
+      .from("addresses")
+      .select("customer_id, line1, line2, locality, city, state, pin_code, is_default")
+      .is("deleted_at", null),
+    supabase
+      .from("subscriptions")
+      .select(
+        "id, customer_id, outlet_id, status, total_meals_purchased, meals_remaining, created_at, subscription_plans ( name ), nutrition_goals ( name )",
+      )
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("cancellation_requests")
+      .select("id, customer_id, status, created_at")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("meal_orders")
+      .select("customer_id, service_date, meal_slot, status")
+      .gte("service_date", todayIst)
+      .not("status", "in", "(cancelled,skipped)")
+      .order("service_date", { ascending: true }),
+    supabase
+      .from("payments")
+      .select("customer_id, amount_paise, paid_at")
+      .order("paid_at", { ascending: false }),
+    supabase.from("wallets").select("id, customer_id"),
+    supabase.from("wallet_transactions").select("wallet_id, direction, amount_paise"),
+    supabase
+      .from("support_tickets")
+      .select("id, customer_id, subject, status, created_at")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("business_settings")
+      .select("value")
+      .eq("key", "deleted_customer_ids")
+      .maybeSingle(),
+  ]);
+
+  if (customersRes.error) throw new Error(customersRes.error.message);
+  if (profilesRes.error) throw new Error(profilesRes.error.message);
+  if (prefsRes.error) throw new Error(prefsRes.error.message);
+  if (allergensRes.error) throw new Error(allergensRes.error.message);
+  if (restrictionsRes.error) throw new Error(restrictionsRes.error.message);
+  if (addressesRes.error) throw new Error(addressesRes.error.message);
+  if (subsRes.error) throw new Error(subsRes.error.message);
+  if (cancelsRes.error) throw new Error(cancelsRes.error.message);
+  if (ordersRes.error) throw new Error(ordersRes.error.message);
+  if (paymentsRes.error) throw new Error(paymentsRes.error.message);
+  if (walletsRes.error) throw new Error(walletsRes.error.message);
+  if (walletTxRes.error) throw new Error(walletTxRes.error.message);
+  if (ticketsRes.error) throw new Error(ticketsRes.error.message);
+  if (deletedSettingRes.error) throw new Error(deletedSettingRes.error.message);
+
+  const deletedIds = new Set<string>(
+    Array.isArray((deletedSettingRes.data?.value as { ids?: unknown } | null)?.ids)
+      ? ((deletedSettingRes.data?.value as { ids: string[] }).ids)
+      : [],
+  );
+
+  let customers = ((customersRes.data ?? []) as Array<{
+    id: string;
+    full_name: string;
+    email: string | null;
+    phone: string | null;
+    status: "active" | "suspended" | "inactive";
+    created_at: string;
+  }>).filter((c) => !deletedIds.has(c.id));
+
+  const subs = (subsRes.data ?? []) as unknown as Array<{
+    id: string;
+    customer_id: string;
+    outlet_id: string;
+    status: string;
+    total_meals_purchased: number;
+    meals_remaining: number;
+    created_at: string;
+    subscription_plans: { name: string } | null;
+    nutrition_goals: { name: string } | null;
+  }>;
+
+  if (outletId) {
+    const allowedCustomerIds = new Set(
+      subs.filter((s) => s.outlet_id === outletId).map((s) => s.customer_id),
+    );
+    customers = customers.filter((c) => allowedCustomerIds.has(c.id));
+  }
+
+  return {
+    customers,
+    profiles: (profilesRes.data ?? []) as unknown as Array<{
+      customer_id: string;
+      spice_level: string | null;
+      nutrition_goals: { name: string } | null;
+      dietary_preferences: { name: string } | null;
+    }>,
+    preferences: (prefsRes.data ?? []) as unknown as Array<{
+      customer_id: string;
+      disliked_ingredients: string[] | null;
+    }>,
+    allergens: (allergensRes.data ?? []) as unknown as Array<{
+      customer_id: string;
+      allergens: { name: string } | null;
+    }>,
+    restrictions: (restrictionsRes.data ?? []) as unknown as Array<{
+      customer_id: string;
+      restriction_type: string;
+      ingredients: { name: string } | null;
+    }>,
+    addresses: (addressesRes.data ?? []) as Array<{
+      customer_id: string;
+      line1: string;
+      line2: string | null;
+      locality: string;
+      city: string;
+      state: string;
+      pin_code: string;
+      is_default: boolean;
+    }>,
+    subscriptions: subs,
+    cancellations: (cancelsRes.data ?? []) as Array<{
+      id: string;
+      customer_id: string;
+      status: string;
+      created_at: string;
+    }>,
+    upcomingOrders: (ordersRes.data ?? []) as Array<{
+      customer_id: string;
+      service_date: string;
+      meal_slot: string;
+      status: string;
+    }>,
+    payments: (paymentsRes.data ?? []) as Array<{
+      customer_id: string;
+      amount_paise: number;
+      paid_at: string;
+    }>,
+    wallets: (walletsRes.data ?? []) as Array<{ id: string; customer_id: string }>,
+    walletTransactions: (walletTxRes.data ?? []) as Array<{
+      wallet_id: string;
+      direction: "credit" | "debit";
+      amount_paise: number;
+    }>,
+    tickets: (ticketsRes.data ?? []) as Array<{
+      id: string;
+      customer_id: string;
+      subject: string;
+      status: string;
+      created_at: string;
+    }>,
+  };
+}
+
+export async function updateCustomerStatusInDb(params: {
+  customerId: string;
+  status: "active" | "suspended" | "inactive";
+  reason: string;
+  adminId: string | null;
+}) {
+  const supabase = createSupabaseAdminClient();
+  const { data: existing, error: fetchErr } = await supabase
+    .from("customers")
+    .select("*")
+    .eq("id", params.customerId)
+    .single();
+
+  if (fetchErr || !existing) throw new Error("Customer not found");
+
+  const dbStatus: "active" | "suspended" =
+    params.status === "active" ? "active" : "suspended";
+
+  const { data: updated, error: updateErr } = await supabase
+    .from("customers")
+    .update({ status: dbStatus, updated_at: new Date().toISOString() })
+    .eq("id", params.customerId)
+    .select("*")
+    .single();
+
+  if (updateErr || !updated) throw new Error(updateErr?.message ?? "Failed to update customer");
+
+  const actionName =
+    params.status === "suspended"
+      ? "customer.suspend"
+      : params.status === "inactive"
+        ? "customer.deactivate"
+        : "customer.reactivate";
+
+  await supabase.from("audit_logs").insert({
+    actor_id: params.adminId,
+    actor_role: "admin",
+    action: actionName,
+    entity_type: "customer",
+    entity_id: params.customerId,
+    reason: params.reason,
+    before_state: existing,
+    after_state: updated,
+  });
+
+  return updated;
+}
+
+export async function softDeleteCustomerInDb(params: {
+  customerId: string;
+  reason: string;
+  adminId: string | null;
+}) {
+  const supabase = createSupabaseAdminClient();
+  const { data: existing, error: fetchErr } = await supabase
+    .from("customers")
+    .select("*")
+    .eq("id", params.customerId)
+    .single();
+
+  if (fetchErr || !existing) throw new Error("Customer not found");
+
+  const { error: deleteErr } = await supabase
+    .from("customers")
+    .delete()
+    .eq("id", params.customerId);
+
+  if (deleteErr) {
+    if (deleteErr.message.includes("foreign key") || deleteErr.code === "23503") {
+      await supabase
+        .from("customers")
+        .update({ status: "suspended", updated_at: new Date().toISOString() })
+        .eq("id", params.customerId);
+
+      const { data: settingRow } = await supabase
+        .from("business_settings")
+        .select("value")
+        .eq("key", "deleted_customer_ids")
+        .maybeSingle();
+
+      const existingIds = Array.isArray((settingRow?.value as { ids?: unknown } | null)?.ids)
+        ? ((settingRow?.value as { ids: string[] }).ids)
+        : [];
+      const nextIds = Array.from(new Set([...existingIds, params.customerId]));
+
+      await supabase.from("business_settings").upsert(
+        {
+          key: "deleted_customer_ids",
+          value: { ids: nextIds },
+          is_demo: false,
+          description: "Soft-deleted customer IDs hidden from active customer lists",
+          updated_by: params.adminId,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" },
+      );
+
+      await supabase.from("audit_logs").insert({
+        actor_id: params.adminId,
+        actor_role: "admin",
+        action: "customer.soft_delete",
+        entity_type: "customer",
+        entity_id: params.customerId,
+        reason: params.reason,
+        before_state: existing,
+        after_state: { ...existing, status: "suspended", soft_deleted: true },
+      });
+
+      return existing;
+    }
+    throw new Error(deleteErr.message);
+  }
+
+  await supabase.auth.admin.deleteUser(params.customerId).catch(() => null);
+
+  await supabase.from("audit_logs").insert({
+    actor_id: params.adminId,
+    actor_role: "admin",
+    action: "customer.delete",
+    entity_type: "customer",
+    entity_id: params.customerId,
+    reason: params.reason,
+    before_state: existing,
+    after_state: null,
+  });
+
+  return existing;
+}
