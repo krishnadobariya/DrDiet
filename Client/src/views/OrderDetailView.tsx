@@ -248,7 +248,7 @@ export function OrderDetailView({
           <div className="flex items-center gap-3">
             <div className="relative h-[56px] w-[56px] shrink-0 overflow-hidden rounded-[8px] bg-[#f8f4ec]">
               <Image
-                src={getMealImage(order.meal?.name)}
+                src={order.meal?.imageUrl ?? getMealImage(order.meal?.name)}
                 alt={order.meal?.name ?? "Meal"}
                 fill
                 unoptimized
@@ -257,14 +257,14 @@ export function OrderDetailView({
             </div>
             <div>
               <p className="text-[15px] font-medium text-[#1a1818]">
-                {order.meal?.name ?? "Paneer Biryani"}
+                {order.meal?.name ?? "Selected Meal"}
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 <span className="rounded bg-[#f2f5f1] px-2 py-0.5 text-[11px] font-medium text-[#414c3c]">
-                  {order.meal?.caloriesKcal ? `${order.meal.caloriesKcal} kcal` : "300–400 kcal"}
+                  {order.meal?.caloriesKcal ? `${order.meal.caloriesKcal} kcal` : "Balanced kcal"}
                 </span>
                 <span className="rounded bg-[#f2f5f1] px-2 py-0.5 text-[11px] font-medium text-[#414c3c]">
-                  42 g protein
+                  {order.meal?.proteinG ? `${order.meal.proteinG} g protein` : "High protein"}
                 </span>
               </div>
             </div>

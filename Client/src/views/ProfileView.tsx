@@ -298,8 +298,8 @@ export function ProfileView({
 
   if (editProfileOpen) {
     return (
-      <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-2 pb-28 sm:px-6 sm:pt-6">
-        <form onSubmit={handleSaveProfile} className="mx-auto max-w-[660px] space-y-5">
+      <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2">
+        <form onSubmit={handleSaveProfile} className="mx-auto max-w-[680px] space-y-5">
           <button
             type="button"
             onClick={() => {
@@ -620,7 +620,7 @@ export function ProfileView({
           </div>
 
           <div className="fixed right-0 bottom-0 left-0 z-40 rounded-t-[20px] border-t border-[#ebe0c9] bg-white px-4 py-3.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:z-20 sm:rounded-none sm:py-3 sm:shadow-none">
-            <div className="mx-auto flex max-w-[660px] justify-end">
+            <div className="mx-auto flex max-w-[680px] justify-end">
               <button
                 type="submit"
                 disabled={saving}
@@ -657,8 +657,8 @@ export function ProfileView({
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-[660px] space-y-4">
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2 sm:pb-10">
+      <div className="mx-auto max-w-[680px] space-y-4">
         <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
           My Profile
         </h1>

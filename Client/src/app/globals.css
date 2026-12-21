@@ -30,3 +30,22 @@ body {
 .font-display {
   font-family: var(--font-instrument-serif), Georgia, serif;
 }
+
+@keyframes offer-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-offer-marquee {
+  display: flex;
+  width: max-content;
+  animation: offer-marquee 24s linear infinite;
+}
+
+.animate-offer-marquee:hover {
+  animation-play-state: paused;
+}

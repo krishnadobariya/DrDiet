@@ -285,7 +285,7 @@ export function DashboardView({
     );
 
     return (
-      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
+      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2 sm:pb-10">
         <div className="mx-auto max-w-[660px] space-y-5">
           <h1 className="text-[26px] leading-[34px] font-medium text-[#1a1818] sm:text-[28px]">
             {greetingText}
@@ -362,7 +362,7 @@ export function DashboardView({
       : null;
 
     return (
-      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
+      <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2 sm:pb-10">
         <div className="mx-auto max-w-[660px] space-y-5">
           <h1 className="text-[26px] leading-[34px] font-medium text-[#1a1818] sm:text-[28px]">
             {greetingText}
@@ -414,7 +414,7 @@ export function DashboardView({
             <p className="text-[11px] text-[#7b7b7b]">First meal after pause</p>
             <p className="text-[14px] font-medium text-[#1a1818]">
               {nextOrder && nextOrderLabel
-                ? `${nextOrderLabel} · Lunch · ${nextOrder.meal?.name ?? "Paneer Biryani"}`
+                ? `${nextOrderLabel} · Lunch · ${nextOrder.meal?.name ?? "Scheduled Meal"}`
                 : "Resumes on your next scheduled delivery day"}
             </p>
           </section>
@@ -433,7 +433,7 @@ export function DashboardView({
     : "Tue 15 Dec";
 
   return (
-    <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-6 pb-28 sm:px-6 sm:py-10">
+    <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2 sm:pb-10">
       <div className="mx-auto max-w-[1056px] space-y-6">
         <h1 className="text-[26px] leading-[34px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
           {isFirstTimeMobile ? (
@@ -486,7 +486,7 @@ export function DashboardView({
                   Today&apos;s {heroSlot.title} | {heroSlot.window}
                 </p>
                 <h2 className="text-[22px] leading-[28px] font-medium text-white sm:text-[28px] sm:leading-[36px]">
-                  {heroOrder?.meal?.name ?? "Stuffed Paneer Capsicum"}
+                  {heroOrder?.meal?.name ?? "Your Scheduled Meal"}
                 </h2>
               </div>
 
@@ -798,7 +798,7 @@ export function DashboardView({
                         className="block hover:underline"
                       >
                         <h3 className="text-[22px] leading-[28px] font-medium text-[#1a1818]">
-                          {order.meal?.name ?? "Egg Burrito Bowl"}
+                          {order.meal?.name ?? "Scheduled Meal"}
                         </h3>
                       </Link>
                       <div className="flex flex-wrap gap-[6px]">
@@ -953,7 +953,7 @@ export function DashboardView({
             <div className="space-y-1.5">
               <h3 className="text-[20px] font-medium text-[#1a1818]">Skip this meal?</h3>
               <p className="text-[13px] font-medium text-[#1a1818]">
-                {modalOrder.meal?.name ?? "Egg Burrito Bowl"} · {formatDayBadge(modalOrder.serviceDate)}
+                {modalOrder.meal?.name ?? "Scheduled Meal"} · {formatDayBadge(modalOrder.serviceDate)}
               </p>
               <p className="text-[12px] text-[#7b7b7b]">
                 It will be added to the end of your plan.

@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 
 const LEFT_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/#how-it-works", label: "About" },
+  { href: "/about", label: "About" },
   { href: "/meals", label: "Menu" },
   { href: "/#locations", label: "Locations" },
 ];
@@ -236,15 +236,20 @@ export function AppNav({
   return (
     <header className="sticky top-0 z-30 bg-white">
       {/* Offer strip matching Figma 1691:209225 */}
-      <div className="flex h-[34px] w-full items-center justify-between overflow-hidden bg-[#414c3c] px-5 text-[12px] font-normal whitespace-nowrap text-[#f8f4ec] sm:h-[36px] sm:px-8 sm:text-[13px]">
-        <span>•  Offer Live</span>
-        <span>•  Offer Live</span>
-        <span>•  Offer Live</span>
-        <span className="hidden md:inline">•  Offer Live</span>
-        <span className="hidden md:inline">•  Offer Live</span>
-        <span className="hidden lg:inline">•  Offer Live</span>
-        <span className="hidden lg:inline">•  Offer Live</span>
-        <span className="hidden xl:inline">•  Offer Live</span>
+      <div className="flex h-[34px] w-full items-center overflow-hidden bg-[#414c3c] text-[12px] font-normal whitespace-nowrap text-[#f8f4ec] sm:h-[36px] sm:text-[13px]">
+        <div className="animate-offer-marquee items-center">
+          {[0, 1].map((copy) => (
+            <div
+              key={copy}
+              aria-hidden={copy === 1 ? "true" : undefined}
+              className="flex shrink-0 items-center gap-12 pr-12 sm:gap-16 sm:pr-16"
+            >
+              {Array.from({ length: 8 }).map((_, i) => (
+                <span key={i}>•&nbsp;&nbsp;Offer Live</span>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Navigation matching Figma 1691:209234 + mobile app-size header */}

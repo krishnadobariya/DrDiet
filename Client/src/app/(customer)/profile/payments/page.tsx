@@ -13,10 +13,17 @@ export default async function PaymentsPage() {
     redirect("/login?next=/profile/payments");
   }
 
-  const [dashboard, paymentHistory] = await Promise.all([
+  const [dashboard, paymentHistory, paymentMethods] = await Promise.all([
     SubscriptionService.getDashboard(user.id),
     ContentService.listCustomerPaymentHistory(user.id),
+    ContentService.listCustomerPaymentMethods(user.id),
   ]);
 
-  return <PaymentsView dashboard={dashboard} paymentHistory={paymentHistory} />;
+  return (
+    <PaymentsView
+      dashboard={dashboard}
+      paymentHistory={paymentHistory}
+      initialMethods={paymentMethods}
+    />
+  );
 }

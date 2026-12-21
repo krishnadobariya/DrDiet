@@ -5,6 +5,7 @@ import {
   adminReplyTicketSchema,
   adminUpdateCmsSchema,
   adminUpsertFaqSchema,
+  createPaymentMethodSchema,
   createSupportTicketSchema,
 } from "@/models/content.model";
 import { uuidLikeSchema } from "@/models/engagement.model";
@@ -53,6 +54,58 @@ export const ContentController = {
         throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid FAQ.");
       }
       await ContentService.upsertFaqAdmin(user.id, parsed.data);
+      return { status: 200, body: { ok: true } };
+    } catch (error) {
+      return toErrorResponse(error);
+    }
+  },
+
+  async listMyPaymentMethods() {
+    try {
+      const user = await requireAuthenticatedUser();
+      const methods = await ContentService.listCustomerPaymentMethods(user.id);
+      return { status: 200, body: { ok: true, data: { methods } } };
+    } catch (error) {
+      return toErrorResponse(error);
+    }
+  },
+
+  async addMyPaymentMethod(rawBody: unknown) {
+    try {
+      const user = await requireAuthenticatedUser();
+      const parsed = createPaymentMethodSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        throw new AppError("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid payment method.");
+      }
+      const method = await ContentService.addCustomerPaymentMethod(user.id, parsed.data.label);
+      return { status: 201, body: { ok: true, data: method } };
+    } catch (error) {
+      return toErrorResponse(error);
+    }
+  },
+
+  async setDefaultMyPaymentMethod(rawBody: unknown) {
+    try {
+      const user = await requireAuthenticatedUser();
+      const parsed = uuidLikeSchema.safeParse((rawBody as { id?: unknown } | null)?.id);
+      if (!parsed.success) {
+        throw new AppError("VALIDATION_ERROR", "Invalid payment method ID.");
+      }
+      await ContentService.setDefaultPaymentMethod(user.id, parsed.data);
+      return { status: 200, body: { ok: true } };
+    } catch (error) {
+      return toErrorResponse(error);
+    }
+  },
+
+  async removeMyPaymentMethod(methodId: string | null) {
+    try {
+      const user = await requireAuthenticatedUser();
+      const parsed = uuidLikeSchema.safeParse(methodId);
+      if (!parsed.success) {
+        throw new AppError("VALIDATION_ERROR", "Invalid payment method ID.");
+      }
+      await ContentService.removeCustomerPaymentMethod(user.id, parsed.data);
       return { status: 200, body: { ok: true } };
     } catch (error) {
       return toErrorResponse(error);

@@ -39,6 +39,7 @@ export interface DashboardOrderItem {
     id: string;
     name: string;
     caloriesKcal: number | null;
+    proteinG: number | null;
     imageUrl: string | null;
   } | null;
 }
@@ -99,7 +100,7 @@ export const SubscriptionModel = {
       const sel = o.meal_selections as unknown as {
         meal_id: string;
         meal_snapshot: { name?: string; imageUrls?: string[] };
-        nutrition_snapshot: { caloriesKcal?: number };
+        nutrition_snapshot: { caloriesKcal?: number; proteinG?: number };
         meals?: { image_urls?: string[] } | null;
       } | null;
 
@@ -117,6 +118,7 @@ export const SubscriptionModel = {
               id: sel.meal_id,
               name: sel.meal_snapshot?.name ?? "Selected Meal",
               caloriesKcal: sel.nutrition_snapshot?.caloriesKcal ?? null,
+              proteinG: sel.nutrition_snapshot?.proteinG ?? null,
               imageUrl:
                 sel.meal_snapshot?.imageUrls?.[0] ?? sel.meals?.image_urls?.[0] ?? null,
             }

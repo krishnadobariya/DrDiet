@@ -104,6 +104,70 @@ export const SubscriptionService = {
           logger.warn("ensureUpcomingOrdersGenerated upsert failed", { error: upsertErr.message });
         }
       }
+
+      // Assign default compatible meals to any orders missing meal_selections
+      const { data: subOrders } = await admin
+        .from("meal_orders")
+        .select("id, customer_id, meal_slot, meal_selections ( id )")
+        .eq("subscription_id", subscriptionId)
+        .order("service_date", { ascending: true })
+        .limit(12);
+
+      const unassigned = (subOrders ?? []).filter((o) => !o.meal_selections);
+      if (unassigned.length > 0) {
+        const customerId = unassigned[0]?.customer_id as string;
+        const profile = await ProfileModel.getBundle(customerId, null);
+        const excludedSet = new Set(profile.selectedAllergenIds);
+        const allMeals = await MealModel.listActiveMeals();
+        const safeMeals = allMeals.filter(
+          (m) => !m.allergens.some((a) => excludedSet.has(a.id))
+        );
+        const userDietSlug = allMeals.find(
+          (m) => m.diet.id === profile.profile.dietaryPreferenceId
+        )?.diet.slug;
+
+        const dietFiltered = profile.profile.dietaryPreferenceId
+          ? safeMeals.filter((m) => {
+              if (userDietSlug === "veg") return m.diet.slug === "veg";
+              if (userDietSlug === "egg_inclusive") {
+                return m.diet.slug === "veg" || m.diet.slug === "egg_inclusive";
+              }
+              return true;
+            })
+          : safeMeals;
+        const pool = dietFiltered.length > 0 ? dietFiltered : safeMeals;
+
+        if (pool.length > 0) {
+          for (let i = 0; i < unassigned.length; i += 1) {
+            const ord = unassigned[i];
+            if (!ord) continue;
+            const slotMatches = pool.filter(
+              (m) => m.category.slug.toLowerCase() === String(ord.meal_slot).toLowerCase()
+            );
+            const candidates = slotMatches.length >= 2 ? slotMatches : pool;
+            const picked = candidates[i % candidates.length];
+            if (!picked) continue;
+
+            await admin.from("meal_selections").upsert(
+              {
+                meal_order_id: ord.id,
+                meal_id: picked.id,
+                meal_snapshot: {
+                  id: picked.id,
+                  code: picked.code,
+                  name: picked.name,
+                  category: picked.category.name,
+                  imageUrls: picked.imageUrls,
+                },
+                allergen_snapshot: picked.allergens.map((a) => a.name),
+                nutrition_snapshot: picked.nutrition ?? {},
+                selected_by: customerId,
+              },
+              { onConflict: "meal_order_id", ignoreDuplicates: true }
+            );
+          }
+        }
+      }
     } catch (err) {
       logger.warn("ensureUpcomingOrdersGenerated failed", {
         error: err instanceof Error ? err.message : "unknown",
@@ -113,7 +177,10 @@ export const SubscriptionService = {
 
   async getDashboard(customerId: string) {
     const bundle = await SubscriptionModel.getCustomerDashboard(customerId);
-    if (bundle.subscription?.status === "active" && bundle.orders.length < 6) {
+    if (
+      bundle.subscription?.status === "active" &&
+      (bundle.orders.length < 6 || bundle.orders.some((o) => !o.meal))
+    ) {
       await this.ensureUpcomingOrdersGenerated(bundle.subscription.id);
       return SubscriptionModel.getCustomerDashboard(customerId);
     }
@@ -169,7 +236,12 @@ export const SubscriptionService = {
       orderId: order.id,
       expectedVersion: params.expectedVersion,
       newMealId: meal.id,
-      mealSnapshot: { code: meal.code, name: meal.name, category: meal.category.name },
+      mealSnapshot: {
+        code: meal.code,
+        name: meal.name,
+        category: meal.category.name,
+        imageUrls: meal.imageUrls,
+      },
       allergenSnapshot: meal.allergens.map((a) => a.name),
       nutritionSnapshot: meal.nutrition ?? {},
       actorId: params.customerId,

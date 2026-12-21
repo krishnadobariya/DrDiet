@@ -73,6 +73,18 @@ export interface PaymentHistoryItem {
   badgeTone: "paid" | "refunded";
 }
 
+export interface PaymentMethodItem {
+  id: string;
+  title: string;
+  sub: string;
+  type: "upi" | "card";
+  isDefault: boolean;
+}
+
+export const createPaymentMethodSchema = z.object({
+  label: z.string().trim().min(3, "Enter a valid UPI ID or card label.").max(80),
+});
+
 const DEFAULT_FAQS: SupportFaqItem[] = [
   {
     id: "faq-1",
@@ -346,5 +358,83 @@ export const ContentModel = {
         badgeTone: "paid",
       };
     });
+  },
+
+  async listCustomerPaymentMethods(customerId: string): Promise<PaymentMethodItem[]> {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("customer_payment_methods")
+      .select("id, method_type, label, sub_label, is_default")
+      .eq("customer_id", customerId)
+      .order("is_default", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: row.id as string,
+      title: row.label as string,
+      sub: row.is_default ? "Default" : (row.sub_label as string) || "Saved",
+      type: row.method_type === "upi" ? "upi" : "card",
+      isDefault: Boolean(row.is_default),
+    }));
+  },
+
+  async addCustomerPaymentMethod(customerId: string, label: string): Promise<PaymentMethodItem> {
+    const supabase = await createSupabaseServerClient();
+    const clean = label.trim();
+    const methodType: "upi" | "card" = clean.includes("@") ? "upi" : "card";
+    const { count } = await supabase
+      .from("customer_payment_methods")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", customerId);
+
+    const isDefault = (count ?? 0) === 0;
+    const { data, error } = await supabase
+      .from("customer_payment_methods")
+      .insert({
+        customer_id: customerId,
+        method_type: methodType,
+        label: clean,
+        sub_label: isDefault ? "Default" : "Saved",
+        is_default: isDefault,
+      })
+      .select("id, method_type, label, sub_label, is_default")
+      .single();
+
+    if (error || !data) throw new Error(error?.message ?? "Could not save payment method.");
+    return {
+      id: data.id as string,
+      title: data.label as string,
+      sub: data.is_default ? "Default" : (data.sub_label as string) || "Saved",
+      type: data.method_type === "upi" ? "upi" : "card",
+      isDefault: Boolean(data.is_default),
+    };
+  },
+
+  async setDefaultPaymentMethod(customerId: string, methodId: string): Promise<void> {
+    const supabase = await createSupabaseServerClient();
+    await supabase
+      .from("customer_payment_methods")
+      .update({ is_default: false, sub_label: "Saved" })
+      .eq("customer_id", customerId);
+
+    const { error } = await supabase
+      .from("customer_payment_methods")
+      .update({ is_default: true, sub_label: "Default" })
+      .eq("customer_id", customerId)
+      .eq("id", methodId);
+
+    if (error) throw new Error(error.message);
+  },
+
+  async removeCustomerPaymentMethod(customerId: string, methodId: string): Promise<void> {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("customer_payment_methods")
+      .delete()
+      .eq("customer_id", customerId)
+      .eq("id", methodId);
+
+    if (error) throw new Error(error.message);
   },
 };

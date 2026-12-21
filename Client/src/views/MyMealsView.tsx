@@ -133,7 +133,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-5 pb-28 sm:px-6 sm:py-10">
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2 sm:pb-10">
       <div className="mx-auto max-w-[1056px] space-y-5">
         <h1 className="hidden text-[26px] leading-[34px] font-medium text-[#414c3c] sm:block sm:text-[28px] sm:leading-[36px]">
           Upcoming Meals
@@ -241,7 +241,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
                       className="block hover:underline"
                     >
                       <h2 className="text-[22px] leading-[28px] font-medium text-[#1a1818]">
-                        {order.meal?.name ?? "Egg Burrito Bowl"}
+                        {order.meal?.name ?? "Scheduled Meal"}
                       </h2>
                     </Link>
                     <div className="flex flex-wrap gap-[6px]">
@@ -367,7 +367,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
             <div className="space-y-1.5">
               <h3 className="text-[20px] font-medium text-[#1a1818]">Skip this meal?</h3>
               <p className="text-[13px] font-medium text-[#1a1818]">
-                {modalOrder.meal?.name ?? "Egg Burrito Bowl"} · {formatDayBadge(modalOrder.serviceDate)}
+                {modalOrder.meal?.name ?? "Scheduled Meal"} · {formatDayBadge(modalOrder.serviceDate)}
               </p>
               <p className="text-[12px] text-[#7b7b7b]">
                 It will be added to the end of your plan.

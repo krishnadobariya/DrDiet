@@ -48,7 +48,7 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
   const router = useRouter();
   const ingredients = getIngredientChips(meal);
   const allergenNames =
-    meal.allergens.length > 0 ? meal.allergens.map((a) => a.name).join(", ") : "Dairy";
+    meal.allergens.length > 0 ? meal.allergens.map((a) => a.name).join(", ") : null;
 
   const [modal, setModal] = useState<"edit" | "swap" | "reschedule" | "skip_confirm" | null>(null);
   const [rescheduleWindow, setRescheduleWindow] = useState("12:00 PM – 2:00 PM");
@@ -73,9 +73,10 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
         {/* Hero Image with Floating Back Button */}
         <div className="relative -mx-4 -mt-6 h-[250px] overflow-hidden bg-[#ebe0c9] sm:mx-0 sm:mt-0 sm:h-[260px] sm:rounded-[16px]">
           <Image
-            src={getMealImage(meal.name)}
+            src={meal.imageUrls[0] ?? getMealImage(meal.name)}
             alt={meal.name}
             fill
+            loading="eager"
             unoptimized
             className="object-cover"
           />
@@ -154,15 +155,27 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
         </section>
 
         {/* Allergen Warning Banner */}
-        <div className="flex items-center gap-2 rounded-[10px] bg-[#fde8e8]/80 px-3.5 py-2.5 text-[12px] text-[#b91c1c]">
-          <svg className="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-            <path d="M8 2.2 14.2 13H1.8L8 2.2Z" strokeLinejoin="round" />
-            <path d="M8 6.5v3M8 11.2h.01" strokeLinecap="round" />
-          </svg>
-          <span>
-            Contains: {allergenNames}. Prepared in a kitchen that also handles nuts and gluten.
-          </span>
-        </div>
+        {allergenNames ? (
+          <div className="flex items-center gap-2 rounded-[10px] bg-[#fde8e8]/80 px-3.5 py-2.5 text-[12px] text-[#b91c1c]">
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+              <path d="M8 2.2 14.2 13H1.8L8 2.2Z" strokeLinejoin="round" />
+              <path d="M8 6.5v3M8 11.2h.01" strokeLinecap="round" />
+            </svg>
+            <span>
+              Contains: {allergenNames}. Prepared in a kitchen that also handles nuts and gluten.
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 rounded-[10px] bg-[#f2f5f1] px-3.5 py-2.5 text-[12px] text-[#414c3c]">
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" />
+              <path d="m5.5 8.2 1.7 1.7 3.3-3.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>
+              No major allergens in this dish · Shared kitchen handles nuts and gluten.
+            </span>
+          </div>
+        )}
 
         <p className="text-[11px] text-[#7b7b7b]">Edit up to 6 hours before dispatch</p>
       </div>

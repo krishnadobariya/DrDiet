@@ -4,6 +4,7 @@ import {
   ContentModel,
   type CmsDocumentItem,
   type PaymentHistoryItem,
+  type PaymentMethodItem,
   type SupportFaqItem,
   type SupportTicketItem,
   type adminReplyTicketSchema,
@@ -42,6 +43,22 @@ export const ContentService = {
 
   async listCustomerPaymentHistory(customerId: string): Promise<PaymentHistoryItem[]> {
     return ContentModel.listCustomerPaymentHistory(customerId);
+  },
+
+  async listCustomerPaymentMethods(customerId: string): Promise<PaymentMethodItem[]> {
+    return ContentModel.listCustomerPaymentMethods(customerId);
+  },
+
+  async addCustomerPaymentMethod(customerId: string, label: string): Promise<PaymentMethodItem> {
+    return ContentModel.addCustomerPaymentMethod(customerId, label);
+  },
+
+  async setDefaultPaymentMethod(customerId: string, methodId: string): Promise<void> {
+    return ContentModel.setDefaultPaymentMethod(customerId, methodId);
+  },
+
+  async removeCustomerPaymentMethod(customerId: string, methodId: string): Promise<void> {
+    return ContentModel.removeCustomerPaymentMethod(customerId, methodId);
   },
 
   async listAllFaqsAdmin(actorUserId: string) {

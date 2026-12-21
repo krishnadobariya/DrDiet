@@ -277,8 +277,8 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-4 pb-28 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-[540px] space-y-5 sm:space-y-6">
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2 sm:pb-10">
+      <div className="mx-auto max-w-[680px] space-y-5 sm:space-y-6">
         {/* Mobile underlined tabs: Upcoming | Past Orders */}
         <div className="flex items-center justify-center gap-8 border-b border-[#ebe0c9] sm:hidden">
           <button
@@ -306,7 +306,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
         </div>
 
         {/* Desktop Two-Menu Switcher: Regular | Past Orders (unchanged) */}
-        <div className="mx-auto hidden w-full max-w-[460px] grid-cols-2 rounded-full border border-[#ebe0c9] bg-white p-1 sm:grid">
+        <div className="mx-auto hidden w-full grid-cols-2 rounded-full border border-[#ebe0c9] bg-white p-1 sm:grid">
           <button
             type="button"
             onClick={() => setActiveTab("regular")}
@@ -334,7 +334,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
         {/* Regular (Active / Live Orders) */}
         {activeTab === "regular" ? (
           activeOrders.length > 0 ? (
-            <section className="mx-auto max-w-[460px] space-y-6">
+            <section className="space-y-6">
             {activeOrders.map((order, orderIndex) => {
               const progress = getOrderProgress(order.status);
               const progressPct =
@@ -422,7 +422,7 @@ export function OrdersView({ initialData, initialRatings = {} }: OrdersViewProps
             })}
           </section>
           ) : (
-            <div className="mx-auto max-w-[460px]">
+            <div className="w-full">
               <EmptyState
                 icon="orders"
                 title="No orders yet"

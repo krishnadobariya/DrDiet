@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { CancellationRequestItem, WalletSummary } from "@/models/wallet.model";
 import { formatPaiseInr } from "@/lib/money";
 import { ErrorState } from "@/components/StateBlocks";
@@ -11,33 +12,6 @@ interface WalletViewProps {
   initialCancellations: CancellationRequestItem[];
   activeSubscriptionId: string | null;
 }
-
-const DEMO_WALLET_HISTORY = [
-  {
-    id: "demo-w-1",
-    direction: "credit" as const,
-    icon: "refund" as const,
-    title: "Refund · missed delivery",
-    date: "6 Jan 2027",
-    amount: "₹100",
-  },
-  {
-    id: "demo-w-2",
-    direction: "credit" as const,
-    icon: "gift" as const,
-    title: "Referral reward · Priya joined",
-    date: "2 Jan 2027",
-    amount: "₹500",
-  },
-  {
-    id: "demo-w-3",
-    direction: "debit" as const,
-    icon: "bag" as const,
-    title: "Used on Monthly Plan",
-    date: "12 Dec 2026",
-    amount: "₹400",
-  },
-];
 
 function formatWalletRupees(paise: number): string {
   const rupees = paise / 100;
@@ -61,13 +35,34 @@ export function WalletView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     const res = await fetch("/api/wallet").then((r) => r.json());
     if (res.ok) {
       setWallet(res.data.wallet);
       setCancellations(res.data.cancellations);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel("customer-wallet-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wallet_ledger" },
+        () => void refresh()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "cancellation_requests" },
+        () => void refresh()
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [refresh]);
 
   async function handleRequestCancel(e: React.FormEvent) {
     e.preventDefault();
@@ -118,9 +113,7 @@ export function WalletView({
         <section className="rounded-[16px] bg-[#414c3c] p-5 text-white">
           <p className="text-[12px] font-medium text-[#e2e573]">Wallet balance</p>
           <p className="mt-1 text-[32px] leading-[38px] font-semibold">
-            {wallet.transactions.length === 0 && wallet.balancePaise === 0
-              ? "₹200"
-              : formatWalletRupees(wallet.balancePaise)}
+            {formatWalletRupees(wallet.balancePaise)}
           </p>
           <p className="mt-1 text-[12px] text-[#f8f4ec]/90">
             Refunds and referral rewards land here.
@@ -211,50 +204,11 @@ export function WalletView({
                     </div>
                   );
                 })
-              : DEMO_WALLET_HISTORY.map((item) => {
-                  const isCredit = item.direction === "credit";
-                  return (
-                    <div key={item.id} className="flex items-center justify-between px-4 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                            isCredit
-                              ? "bg-[#e9f7ef] text-[#15803d]"
-                              : "bg-[#f2f5f1] text-[#414c3c]"
-                          }`}
-                        >
-                          {item.icon === "refund" ? (
-                            <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                              <path d="M4 8a4 4 0 1 1 1.2 2.8" strokeLinecap="round" />
-                              <path d="M4 5.5V8h2.5" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                          ) : item.icon === "gift" ? (
-                            <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                              <rect x="2.5" y="6" width="11" height="7.5" rx="1.2" />
-                              <path d="M8 6v7.5M2.5 8.5h11M8 6C6.5 6 5 4.8 5 3.8S6.5 2.5 8 6Zm0 0c1.5 0 3-1.2 3-2.2S9.5 2.5 8 6Z" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                          ) : (
-                            <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                              <rect x="3" y="5" width="10" height="8" rx="1.5" />
-                              <path d="M6 5V4a2 2 0 0 1 4 0v1" />
-                            </svg>
-                          )}
-                        </span>
-                        <div>
-                          <p className="text-[13px] font-medium text-[#1a1818]">{item.title}</p>
-                          <p className="text-[11px] text-[#7b7b7b]">{item.date}</p>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[13px] font-medium ${
-                          isCredit ? "text-[#15803d]" : "text-[#1a1818]"
-                        }`}
-                      >
-                        {isCredit ? `+ ${item.amount}` : `− ${item.amount}`}
-                      </span>
-                    </div>
-                  );
-                })}
+              : (
+                <p className="px-4 py-5 text-center text-[13px] text-[#7b7b7b]">
+                  No wallet transactions yet. Refunds and referral rewards will appear here.
+                </p>
+              )}
           </div>
         </section>
 

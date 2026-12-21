@@ -23,3 +23,4 @@ next-env.d.ts
 config.bat
 
 .env*.local
+**/src/.env

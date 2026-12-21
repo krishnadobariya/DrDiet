@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { DashboardBundle } from "@/models/subscription.model";
-import type { PaymentHistoryItem } from "@/models/content.model";
+import type { PaymentHistoryItem, PaymentMethodItem } from "@/models/content.model";
 
 interface PaymentsViewProps {
   dashboard: DashboardBundle;
   paymentHistory?: PaymentHistoryItem[];
+  initialMethods?: PaymentMethodItem[];
 }
 
 function formatRupees(paise: number): string {
@@ -25,9 +28,15 @@ function downloadReceipt(title: string, amount: string, date: string) {
   URL.revokeObjectURL(url);
 }
 
-export function PaymentsView({ dashboard, paymentHistory = [] }: PaymentsViewProps) {
+export function PaymentsView({
+  paymentHistory = [],
+  initialMethods = [],
+}: PaymentsViewProps) {
+  const router = useRouter();
   const [showAddMethod, setShowAddMethod] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedTx, setSelectedTx] = useState<{
     id: string;
     title: string;
@@ -36,92 +45,119 @@ export function PaymentsView({ dashboard, paymentHistory = [] }: PaymentsViewPro
     badge: string;
     badgeTone: "paid" | "refunded";
   } | null>(null);
-  const [methods, setMethods] = useState([
-    { id: "pm-1", title: "UPI · ashish@okaxis", sub: "Default", type: "upi" as const },
-    { id: "pm-2", title: "Card ending 4242", sub: "Expires 08/28", type: "card" as const },
-  ]);
+  const [methods, setMethods] = useState<PaymentMethodItem[]>(initialMethods);
   const [newMethodLabel, setNewMethodLabel] = useState("");
 
-  function handleSetDefault(id: string) {
-    setMethods((prev) =>
-      prev.map((m) => ({
-        ...m,
-        sub: m.id === id ? "Default" : m.sub === "Default" ? "Saved" : m.sub,
-      }))
-    );
-    setOpenMenuId(null);
-  }
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel("customer-payments-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "payment_attempts" },
+        () => router.refresh()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "customer_payment_methods" },
+        () => {
+          void fetch("/api/payment-methods")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json: { data?: { methods?: PaymentMethodItem[] } } | null) => {
+              if (json?.data?.methods) setMethods(json.data.methods);
+            });
+        }
+      )
+      .subscribe();
 
-  function handleRemoveMethod(id: string) {
-    setMethods((prev) => prev.filter((m) => m.id !== id));
-    setOpenMenuId(null);
-  }
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [router]);
 
-  const sub = dashboard.subscription;
-  const subAmount = sub?.finalPaidPaise ? formatRupees(sub.finalPaidPaise) : "₹5,344";
-  const subDate = sub?.startDate
-    ? new Date(`${sub.startDate}T00:00:00`).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "12 Dec 2026";
-
-  const transactions =
-    paymentHistory.length > 0
-      ? paymentHistory.map((item) => ({
-          id: item.id,
-          title: item.title,
-          sub: item.subtitle,
-          amount: formatRupees(item.amountPaise),
-          badge: item.badge,
-          badgeTone: item.badgeTone,
+  async function handleSetDefault(id: string) {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/payment-methods", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setErrorMsg(json.error?.message ?? "Could not update default method.");
+        return;
+      }
+      setMethods((prev) =>
+        prev.map((m) => ({
+          ...m,
+          isDefault: m.id === id,
+          sub: m.id === id ? "Default" : "Saved",
         }))
-      : [
-          ...(sub
-            ? [
-                {
-                  id: sub.id,
-                  title: `${sub.bandName ?? "Monthly"} Plan`,
-                  sub: `${subDate} · Paid via Checkout`,
-                  amount: subAmount,
-                  badge: "Paid",
-                  badgeTone: "paid" as const,
-                },
-              ]
-            : []),
-          {
-            id: "tx-1",
-            title: "Monthly Plan renewal",
-            sub: "12 Jan 2027 · UPI",
-            amount: "₹5,344",
-            badge: "Paid",
-            badgeTone: "paid" as const,
-          },
-          {
-            id: "tx-2",
-            title: "Missed delivery refund",
-            sub: "6 Jan 2027 · Wallet",
-            amount: "₹100",
-            badge: "Refunded",
-            badgeTone: "refunded" as const,
-          },
-        ];
+      );
+      setOpenMenuId(null);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  function handleAddMethod(e: React.FormEvent) {
+  async function handleRemoveMethod(id: string) {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/payment-methods?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setErrorMsg(json.error?.message ?? "Could not remove payment method.");
+        return;
+      }
+      setMethods((prev) => prev.filter((m) => m.id !== id));
+      setOpenMenuId(null);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const transactions = paymentHistory.map((item) => ({
+    id: item.id,
+    title: item.title,
+    sub: item.subtitle,
+    amount: formatRupees(item.amountPaise),
+    badge: item.badge,
+    badgeTone: item.badgeTone,
+  }));
+
+  async function handleAddMethod(e: React.FormEvent) {
     e.preventDefault();
     if (!newMethodLabel.trim()) return;
-    setMethods((prev) => [
-      ...prev,
-      {
-        id: `pm-${Date.now()}`,
-        title: newMethodLabel.trim(),
-        sub: "Saved",
-        type: newMethodLabel.includes("@") ? "upi" : "card",
-      },
-    ]);
-    setNewMethodLabel("");
-    setShowAddMethod(false);
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/payment-methods", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: newMethodLabel.trim() }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        data?: PaymentMethodItem;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.data) {
+        setErrorMsg(json.error?.message ?? "Could not save payment method.");
+        return;
+      }
+      setMethods((prev) => [json.data!, ...prev]);
+      setNewMethodLabel("");
+      setShowAddMethod(false);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -141,6 +177,11 @@ export function PaymentsView({ dashboard, paymentHistory = [] }: PaymentsViewPro
         {/* Saved payment methods */}
         <section className="space-y-3">
           <h2 className="text-[13px] font-medium text-[#1a1818]">Saved payment methods</h2>
+          {errorMsg ? (
+            <p className="rounded-[10px] bg-[#fef2f2] px-3 py-2 text-[12px] text-[#b91c1c]">
+              {errorMsg}
+            </p>
+          ) : null}
           <div className="divide-y divide-[#ebe0c9] rounded-[14px] border border-[#ebe0c9] bg-white">
             {methods.length === 0 ? (
               <p className="px-4 py-4 text-[13px] text-[#7b7b7b]">
@@ -185,16 +226,18 @@ export function PaymentsView({ dashboard, paymentHistory = [] }: PaymentsViewPro
                         {m.sub !== "Default" ? (
                           <button
                             type="button"
-                            onClick={() => handleSetDefault(m.id)}
-                            className="block w-full cursor-pointer px-3 py-2 text-left text-[12px] text-[#1a1818] hover:bg-[#f8f4ec]"
+                            disabled={busy}
+                            onClick={() => void handleSetDefault(m.id)}
+                            className="block w-full cursor-pointer px-3 py-2 text-left text-[12px] text-[#1a1818] hover:bg-[#f8f4ec] disabled:opacity-50"
                           >
                             Set as Default
                           </button>
                         ) : null}
                         <button
                           type="button"
-                          onClick={() => handleRemoveMethod(m.id)}
-                          className="block w-full cursor-pointer px-3 py-2 text-left text-[12px] text-[#b91c1c] hover:bg-[#fef2f2]"
+                          disabled={busy}
+                          onClick={() => void handleRemoveMethod(m.id)}
+                          className="block w-full cursor-pointer px-3 py-2 text-left text-[12px] text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
                         >
                           Remove
                         </button>
@@ -244,7 +287,12 @@ export function PaymentsView({ dashboard, paymentHistory = [] }: PaymentsViewPro
         <section className="space-y-3">
           <h2 className="text-[13px] font-medium text-[#1a1818]">Transactions</h2>
           <div className="divide-y divide-[#ebe0c9] overflow-hidden rounded-[14px] border border-[#ebe0c9] bg-white">
-            {transactions.map((tx) => (
+            {transactions.length === 0 ? (
+              <p className="px-4 py-5 text-center text-[13px] text-[#7b7b7b]">
+                No transactions yet. Your subscription payments will appear here.
+              </p>
+            ) : (
+              transactions.map((tx) => (
               <div
                 key={tx.id}
                 onClick={() => setSelectedTx(tx)}
@@ -283,7 +331,8 @@ export function PaymentsView({ dashboard, paymentHistory = [] }: PaymentsViewPro
                   </button>
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
 
