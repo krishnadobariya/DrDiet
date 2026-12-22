@@ -1,43 +1,36 @@
 import React from "react";
+import { MealCardSkeleton } from "@/components/CustomerSkeletons";
 
 export default function MyMealsLoading() {
   return (
-    <main className="min-h-[calc(100vh-108px)] bg-[#f8f4ec] px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-[1056px] animate-pulse space-y-6">
-        {/* Title */}
-        <div className="h-7 w-44 rounded-full bg-[#e8dfc9]" />
+    <main className="min-h-[calc(100vh-72px)] bg-[#f8f4ec] px-4 pt-1 pb-28 sm:px-6 sm:pt-2 sm:pb-10">
+      <div className="mx-auto max-w-[1056px] animate-pulse space-y-5">
+        {/* Desktop Title */}
+        <div className="hidden h-8 w-44 rounded-full bg-[#e2ddd0] sm:block" />
 
-        {/* Date Pills */}
-        <div className="flex flex-wrap gap-3 border-b border-[#ebe0c9] pb-4">
-          {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
-            <div
-              key={idx}
-              className={`h-[56px] w-[42px] rounded-full ${
-                idx === 0 ? "bg-[#d3c7a7]" : "bg-[#e8dfc9]"
-              }`}
-            />
-          ))}
+        {/* Date Pill Strip matching MyMealsView */}
+        <div className="border-b border-[#ebe0c9] pb-4">
+          <div className="-mx-4 flex flex-nowrap items-center gap-2.5 overflow-hidden px-4 pb-1 sm:mx-0 sm:flex-wrap sm:gap-3 sm:px-0 sm:pb-0">
+            {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+              <div
+                key={idx}
+                className={`h-[68px] w-[52px] shrink-0 rounded-full ${
+                  idx === 0
+                    ? "bg-[#414c3c]/85"
+                    : "border border-[#ebe0c9] bg-white"
+                }`}
+              />
+            ))}
+          </div>
         </div>
 
+        {/* Mobile Title */}
+        <div className="h-7 w-40 rounded-full bg-[#e2ddd0] sm:hidden" />
+
         {/* 6 Meal Cards Grid */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((idx) => (
-            <div
-              key={idx}
-              className="space-y-3 rounded-[12px] border border-[#ebe0c9] bg-white p-3"
-            >
-              <div className="h-[153px] w-full rounded-[8px] bg-[#e5dcc6]" />
-              <div className="h-5 w-40 rounded-full bg-[#e8dfc9]" />
-              <div className="flex gap-2">
-                <div className="h-5 w-20 rounded-[6px] bg-[#e8dfc9]" />
-                <div className="h-5 w-20 rounded-[6px] bg-[#e8dfc9]" />
-              </div>
-              <div className="h-3 w-48 rounded-full bg-[#e8dfc9]" />
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <div className="h-8 rounded-full bg-[#d3c7a7]" />
-                <div className="h-8 rounded-full bg-[#e8dfc9]" />
-              </div>
-            </div>
+            <MealCardSkeleton key={idx} />
           ))}
         </div>
       </div>
