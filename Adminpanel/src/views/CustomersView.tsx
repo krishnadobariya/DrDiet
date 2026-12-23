@@ -273,7 +273,7 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
   }
 
   return (
-    <div className="grid w-full grid-cols-1 gap-3.5 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_340px]">
+    <div className="grid w-full grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_440px]">
       {/* Left Column: Filters + Table */}
       <section className="flex flex-col justify-between rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
         <div>

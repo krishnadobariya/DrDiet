@@ -260,7 +260,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
       </section>
 
       {/* Main 2-Column Layout */}
-      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* Left Column */}
         <div className="space-y-3.5">
           {/* Tabs + Table */}

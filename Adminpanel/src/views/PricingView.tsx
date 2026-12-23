@@ -257,7 +257,7 @@ export function PricingView({ initialData }: PricingViewProps) {
   };
 
   return (
-    <div className="grid w-full grid-cols-1 gap-3.5 lg:grid-cols-[1fr_320px]">
+    <div className="grid w-full grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_440px]">
       {/* Left Column */}
       <div className="space-y-3.5">
         {/* Volume Rate Card */}
