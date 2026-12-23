@@ -373,7 +373,7 @@ export function OrdersView({ initialData }: OrdersViewProps) {
       </section>
 
       {/* Main Content: Orders Table (left) + Production Totals & Exceptions (right) */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1fr_290px]">
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* Left: Orders Table */}
         <section
           aria-label="Daily orders table"
