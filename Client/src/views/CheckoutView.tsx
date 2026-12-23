@@ -87,6 +87,8 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
   const [mealsPerDay, setMealsPerDay] = useState(1);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponDiscountPaise, setCouponDiscountPaise] = useState(0);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [couponSheet, setCouponSheet] = useState<"applied" | "invalid" | "expired" | "min_order" | null>(null);
   const [paymentPendingOpen, setPaymentPendingOpen] = useState(false);
   const [useWallet, setUseWallet] = useState(walletBalancePaise > 0);
@@ -113,9 +115,69 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
   const totalMeals = isTrial ? 1 : Math.max(1, deliveryDaysCount) * Math.max(1, mealsPerDay);
   const ratePaise = estimateBandRatePaise(totalMeals, isTrial);
   const estimatedSubTotalPaise = isTrial ? 9900 : totalMeals * ratePaise;
-  const walletAppliedPaise = useWallet ? Math.min(walletBalancePaise, estimatedSubTotalPaise) : 0;
-  const estimatedToPayPaise = Math.max(0, estimatedSubTotalPaise - walletAppliedPaise);
+  const activeCouponDiscountPaise = appliedCoupon ? couponDiscountPaise : 0;
+  const afterCouponPaise = Math.max(0, estimatedSubTotalPaise - activeCouponDiscountPaise);
+  const walletAppliedPaise = useWallet ? Math.min(walletBalancePaise, afterCouponPaise) : 0;
+  const estimatedToPayPaise = Math.max(0, afterCouponPaise - walletAppliedPaise);
   const displayToPayPaise = pendingAttempt ? pendingAttempt.finalPayablePaise : estimatedToPayPaise;
+
+  async function handleApplyCoupon(rawCode: string) {
+    const code = rawCode.trim().toUpperCase();
+    if (!code || code.length < 2) {
+      setAppliedCoupon("");
+      setCouponDiscountPaise(0);
+      setCouponSheet("invalid");
+      return;
+    }
+
+    const activeAddr = addressList.find((a) => a.id === addressId) ?? addressList[0];
+    const pin = activeAddr?.pinCode || newPinCode.trim() || "560034";
+
+    setApplyingCoupon(true);
+    try {
+      const res = await fetch("/api/plans/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startDate: defaultStartDate,
+          deliveryDaysCount: isTrial ? 1 : Math.max(1, deliveryDaysCount),
+          mealsPerDay: isTrial ? 1 : Math.max(1, mealsPerDay),
+          weekdays: [1, 2, 3, 4, 5],
+          pinCode: /^\d{6}$/.test(pin) ? pin : "560034",
+          couponCode: code,
+          deliveryPreference: "separate",
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: { couponCode?: string | null; couponDiscountPaise?: number };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok) {
+        const msg = (json.error?.message ?? "").toLowerCase();
+        setAppliedCoupon("");
+        setCouponDiscountPaise(0);
+        if (msg.includes("expired")) {
+          setCouponSheet("expired");
+        } else if (msg.includes("minimum")) {
+          setCouponSheet("min_order");
+        } else {
+          setCouponSheet("invalid");
+        }
+        return;
+      }
+
+      setCouponInput(json.data?.couponCode ?? code);
+      setAppliedCoupon(json.data?.couponCode ?? code);
+      setCouponDiscountPaise(json.data?.couponDiscountPaise ?? 0);
+      setPendingAttempt(null);
+      setCouponSheet("applied");
+    } catch {
+      setCouponSheet("invalid");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
 
   async function handleSaveInlineAddress(): Promise<string | null> {
     setSavingAddress(true);
@@ -938,31 +1000,25 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
             />
             <button
               type="button"
-              onClick={() => {
-                const code = couponInput.trim().toUpperCase();
-                if (!code || code.length < 3) {
-                  setCouponSheet("invalid");
-                  return;
-                }
-                setAppliedCoupon(code);
-                setPendingAttempt(null);
-                setCouponSheet("applied");
-              }}
-              className="cursor-pointer rounded-full bg-[#414c3c] px-[16px] py-[8px] text-[14px] font-medium text-white hover:bg-[#323b2e]"
+              disabled={applyingCoupon}
+              onClick={() => void handleApplyCoupon(couponInput)}
+              className="cursor-pointer rounded-full bg-[#414c3c] px-[16px] py-[8px] text-[14px] font-medium text-white hover:bg-[#323b2e] disabled:opacity-60"
             >
-              {appliedCoupon && appliedCoupon === couponInput.trim().toUpperCase()
-                ? "Applied"
-                : "Apply"}
+              {applyingCoupon
+                ? "Checking..."
+                : appliedCoupon && appliedCoupon === couponInput.trim().toUpperCase()
+                  ? "Applied"
+                  : "Apply"}
             </button>
           </div>
           <button
             type="button"
+            disabled={applyingCoupon}
             onClick={() => {
               setCouponInput("FIRSTMEAL");
-              setAppliedCoupon("FIRSTMEAL");
-              setPendingAttempt(null);
+              void handleApplyCoupon("FIRSTMEAL");
             }}
-            className="flex w-full cursor-pointer items-center gap-[8px] rounded-[12px] bg-[#f2f5f1] px-[12px] py-[8px] text-left text-[14px] text-[#414c3c] transition hover:brightness-98"
+            className="flex w-full cursor-pointer items-center gap-[8px] rounded-[12px] bg-[#f2f5f1] px-[12px] py-[8px] text-left text-[14px] text-[#414c3c] transition hover:brightness-98 disabled:opacity-60"
           >
             <span className="font-semibold">%</span>
             <span>FIRSTMEAL – Get ₹200 off on your first plan</span>
@@ -1068,9 +1124,11 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
             </span>
           </div>
           {appliedCoupon ? (
-            <div className="flex items-center justify-between text-xs text-[#414c3c]">
+            <div className="flex items-center justify-between text-[#414c3c]">
               <span>Coupon ({appliedCoupon})</span>
-              <span>Validated on Pay</span>
+              <span className="font-medium text-[#15803d]">
+                – {formatInrClean(activeCouponDiscountPaise)}
+              </span>
             </div>
           ) : null}
           <div className="h-px bg-[#ebe0c9]" />
@@ -1183,7 +1241,7 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
         onClose={() => setCouponSheet(null)}
         title="Coupon applied"
         descriptionLines={[
-          `${appliedCoupon || "FIRSTMEAL"} takes ₹200 off this order.`,
+          `${appliedCoupon || "FIRSTMEAL"} takes ${formatInrClean(activeCouponDiscountPaise)} off this order.`,
           `New total: ${formatInrClean(displayToPayPaise)}.`,
           "One coupon can be used per order.",
         ]}
@@ -1195,6 +1253,7 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
           label: "Remove coupon",
           onClick: () => {
             setAppliedCoupon("");
+            setCouponDiscountPaise(0);
             setCouponInput("");
             setCouponSheet(null);
           },

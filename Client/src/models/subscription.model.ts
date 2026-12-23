@@ -210,7 +210,9 @@ export const SubscriptionModel = {
     const admin = createSupabaseAdminClient();
     const { data } = await admin
       .from("subscriptions")
-      .select("id, customer_id, status, meals_remaining, auto_renew")
+      .select(
+        "id, customer_id, status, total_meals_purchased, meals_remaining, auto_renew, subscription_pricing_snapshots ( final_paid_paise )"
+      )
       .eq("id", subscriptionId)
       .eq("customer_id", customerId)
       .maybeSingle();
@@ -218,8 +220,13 @@ export const SubscriptionModel = {
       id: string;
       customer_id: string;
       status: string;
+      total_meals_purchased: number;
       meals_remaining: number;
       auto_renew: boolean;
+      subscription_pricing_snapshots:
+        | { final_paid_paise: number }
+        | Array<{ final_paid_paise: number }>
+        | null;
     } | null;
   },
 

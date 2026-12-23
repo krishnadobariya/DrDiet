@@ -353,6 +353,9 @@ export const SubscriptionService = {
       if (!order) {
         throw new AppError("NOT_FOUND", "Meal order not found.");
       }
+      if (["skipped", "cancelled", "delivered"].includes(order.status)) {
+        throw new AppError("VALIDATION_ERROR", "This meal cannot be skipped.");
+      }
       if (!isBeforeDispatchCutoff(new Date(order.dispatch_time), params.now)) {
         throw new AppError(
           "CUTOFF_LOCKED",
@@ -365,6 +368,51 @@ export const SubscriptionService = {
         .update({ status: "skipped", updated_at: new Date().toISOString() })
         .eq("id", order.id);
 
+      const snapshotRaw = sub.subscription_pricing_snapshots;
+      const finalPaidPaise = Array.isArray(snapshotRaw)
+        ? (snapshotRaw[0]?.final_paid_paise ?? 0)
+        : (snapshotRaw?.final_paid_paise ?? 0);
+      const creditedPaise =
+        finalPaidPaise > 0 && sub.total_meals_purchased > 0
+          ? Math.round(finalPaidPaise / sub.total_meals_purchased)
+          : 0;
+
+      if (creditedPaise > 0) {
+        await admin
+          .from("wallets")
+          .upsert({ customer_id: params.customerId }, { onConflict: "customer_id" });
+
+        const { data: wallet } = await admin
+          .from("wallets")
+          .select("id")
+          .eq("customer_id", params.customerId)
+          .maybeSingle();
+
+        if (wallet?.id) {
+          const serviceDateIst = formatIstDate(new Date(order.dispatch_time));
+          await admin.rpc("post_wallet_transaction", {
+            p_wallet_id: wallet.id,
+            p_direction: "credit",
+            p_amount_paise: creditedPaise,
+            p_source: "cancellation_credit",
+            p_source_id: order.id,
+            p_reason: `Skipped meal refund (${serviceDateIst})`,
+            p_idempotency_key: `skip_meal_credit_${order.id}`,
+            p_actor_id: params.customerId,
+          });
+        }
+
+        if (sub.meals_remaining > 0) {
+          await admin
+            .from("subscriptions")
+            .update({
+              meals_remaining: Math.max(0, sub.meals_remaining - 1),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", sub.id);
+        }
+      }
+
       await SubscriptionModel.recordLifecycleAction({
         subscriptionId: sub.id,
         actionType: "skip",
@@ -373,7 +421,7 @@ export const SubscriptionService = {
         reason: params.reason ?? `Skipped order ${order.id}`,
         actorId: params.customerId,
       });
-      return { skippedOrderId: order.id };
+      return { skippedOrderId: order.id, creditedPaise };
     }
 
     // Upgrade / Downgrade: capture request only until proration rules (D-07) are approved

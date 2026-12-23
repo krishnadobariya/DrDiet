@@ -49,7 +49,7 @@ export function WalletView({
       .channel("customer-wallet-realtime")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "wallet_ledger" },
+        { event: "*", schema: "public", table: "wallet_transactions" },
         () => void refresh()
       )
       .on(

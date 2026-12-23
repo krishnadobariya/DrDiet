@@ -16,6 +16,12 @@ interface PlanBuilderViewProps {
   ingredients: Array<{ id: string; name: string }>;
   meals: MealSummary[];
   defaultStartDate: string;
+  initialContact?: {
+    isLoggedIn: boolean;
+    phone: string;
+    fullName: string;
+    email: string;
+  } | null;
 }
 
 const GOAL_IMAGE_BY_SLUG: Record<string, string> = {
@@ -31,6 +37,44 @@ const GOAL_ORDER: Record<string, number> = {
   general_fitness: 2,
   weight_gain: 3,
 };
+
+const GOAL_META_BY_SLUG: Record<
+  string,
+  {
+    badge: string;
+    subtitle: string;
+    defaultDiet: "balanced" | "low_carb" | "high_protein";
+  }
+> = {
+  weight_loss: {
+    badge: "350–450 kcal · Low Carb",
+    subtitle: "Calorie-smart, high-satiety bowls",
+    defaultDiet: "low_carb",
+  },
+  muscle_building: {
+    badge: "450–580 kcal · High Protein",
+    subtitle: "Extra lean protein for strength",
+    defaultDiet: "high_protein",
+  },
+  general_fitness: {
+    badge: "400–500 kcal · Balanced",
+    subtitle: "Everyday clean macro balance",
+    defaultDiet: "balanced",
+  },
+  weight_gain: {
+    badge: "550–650 kcal · High Protein",
+    subtitle: "Nutrient-dense surplus meals",
+    defaultDiet: "high_protein",
+  },
+};
+
+const CALORIE_TARGETS = [
+  { id: "light", label: "Light", range: "350–450 kcal", desc: "Portion-controlled & lean" },
+  { id: "standard", label: "Standard", range: "450–550 kcal", desc: "Everyday sustained energy" },
+  { id: "heavy", label: "Heavy", range: "550–700 kcal", desc: "High-volume performance bowls" },
+] as const;
+
+const SLOT_STYLE_OPTIONS = ["Light", "Balanced", "Heavy", "Low Carb", "High Protein"] as const;
 
 const DIET_STYLES = [
   {
@@ -158,10 +202,20 @@ export function PlanBuilderView({
   ingredients,
   meals,
   defaultStartDate,
+  initialContact = null,
 }: PlanBuilderViewProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [planMode, setPlanMode] = useState<"goal" | "byop">("goal");
   const [goalId, setGoalId] = useState(goals[0]?.id ?? "");
   const [selectedGoalLabel, setSelectedGoalLabel] = useState("Gain Muscles");
+  const [selectedGoalSlug, setSelectedGoalSlug] = useState<string>("muscle_building");
+  const [byopCalorieTarget, setByopCalorieTarget] = useState<"light" | "standard" | "heavy">("standard");
+  const [slotStyles, setSlotStyles] = useState<Record<string, string>>({
+    breakfast: "Low Carb",
+    lunch: "Heavy",
+    snack: "Light",
+    dinner: "Light",
+  });
 
   // Customize Your Plan (Screen 2)
   const [dietStyle, setDietStyle] = useState<"balanced" | "low_carb" | "high_protein">("balanced");
@@ -179,16 +233,16 @@ export function PlanBuilderView({
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   // Delivery & Price Quote (Screen 3)
-  const [contactPhone, setContactPhone] = useState("");
+  const [contactPhone, setContactPhone] = useState(initialContact?.phone ?? "");
   const [contactOtpSent, setContactOtpSent] = useState(false);
   const [contactOtp, setContactOtp] = useState("");
   const [contactOtpCountdown, setContactOtpCountdown] = useState(0);
-  const [contactVerified, setContactVerified] = useState(false);
+  const [contactVerified, setContactVerified] = useState(Boolean(initialContact?.isLoggedIn));
   const [contactOtpError, setContactOtpError] = useState<string | null>(null);
   const [contactSendingOtp, setContactSendingOtp] = useState(false);
   const [contactVerifyingOtp, setContactVerifyingOtp] = useState(false);
-  const [contactName, setContactName] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
+  const [contactName, setContactName] = useState(initialContact?.fullName ?? "");
+  const [contactEmail, setContactEmail] = useState(initialContact?.email ?? "");
   const [selectedDuration, setSelectedDuration] = useState<(typeof DURATION_OPTIONS)[number]["id"]>("monthly");
   const [deliveryDaysCount, setDeliveryDaysCount] = useState(22);
   const [startDate, setStartDate] = useState(defaultStartDate);
@@ -218,11 +272,16 @@ export function PlanBuilderView({
   function handleSelectGoalCard(slug: string, title: string) {
     const matched = goals.find((g) => g.slug === slug) ?? goals[0];
     if (matched) setGoalId(matched.id);
+    setPlanMode("goal");
+    setSelectedGoalSlug(slug);
     setSelectedGoalLabel(title);
+    const meta = GOAL_META_BY_SLUG[slug];
+    if (meta) setDietStyle(meta.defaultDiet);
     setStep(2);
   }
 
   function handleBuildOwnPlan() {
+    setPlanMode("byop");
     setSelectedGoalLabel("Build Your Own Plan");
     setStep(2);
   }
@@ -397,32 +456,47 @@ export function PlanBuilderView({
             <div className="grid grid-cols-2 gap-3 sm:gap-[16px] lg:grid-cols-4">
               {[...goals]
                 .sort((a, b) => (GOAL_ORDER[a.slug] ?? 99) - (GOAL_ORDER[b.slug] ?? 99))
-                .map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => handleSelectGoalCard(g.slug, g.name)}
-                    className="group flex cursor-pointer flex-col gap-[12px] rounded-[12px] border border-[#ebe0c9] bg-white px-[12px] pt-[12px] pb-[10px] text-left transition hover:border-[#414c3c] hover:shadow-md"
-                  >
-                    <div className="relative aspect-square w-full overflow-hidden rounded-[8px] bg-[#f8f4ec]">
-                      <Image
-                        src={GOAL_IMAGE_BY_SLUG[g.slug] ?? "/images/goal-eat-healthy.png"}
-                        alt={g.name}
-                        fill
-                        unoptimized
-                        className="object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="flex w-full items-center justify-between text-[#414c3c]">
-                      <span className="text-[14px] leading-[20px] font-medium sm:text-[16px] sm:leading-[24px]">
-                        {g.name}
-                      </span>
-                      <span className="text-[18px] leading-none transition-transform group-hover:translate-x-1">
-                        →
-                      </span>
-                    </div>
-                  </button>
-                ))}
+                .map((g) => {
+                  const meta = GOAL_META_BY_SLUG[g.slug];
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => handleSelectGoalCard(g.slug, g.name)}
+                      className="group flex cursor-pointer flex-col gap-[10px] rounded-[14px] border border-[#ebe0c9] bg-white p-[12px] text-left transition hover:border-[#414c3c] hover:shadow-md"
+                    >
+                      <div className="relative aspect-square w-full overflow-hidden rounded-[10px] bg-[#f8f4ec]">
+                        <Image
+                          src={GOAL_IMAGE_BY_SLUG[g.slug] ?? "/images/goal-eat-healthy.png"}
+                          alt={g.name}
+                          fill
+                          unoptimized
+                          className="object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        {meta ? (
+                          <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-medium text-[#414c3c] shadow-xs backdrop-blur-xs">
+                            {meta.badge}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="space-y-0.5">
+                        <div className="flex w-full items-center justify-between text-[#414c3c]">
+                          <span className="text-[15px] leading-[22px] font-semibold sm:text-[16px] sm:leading-[24px]">
+                            {g.name}
+                          </span>
+                          <span className="text-[18px] leading-none transition-transform group-hover:translate-x-1">
+                            →
+                          </span>
+                        </div>
+                        {meta ? (
+                          <p className="text-[12px] leading-[17px] text-[#7b7b7b]">
+                            {meta.subtitle}
+                          </p>
+                        ) : null}
+                      </div>
+                    </button>
+                  );
+                })}
             </div>
           )}
 
@@ -493,13 +567,28 @@ export function PlanBuilderView({
             <div className="h-[3px] rounded-full bg-[#e6dfd1]" />
           </div>
 
-          <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
-            Customize Your Plan
-          </h1>
+          <div>
+            <h1 className="text-[24px] leading-[32px] font-medium text-[#414c3c] sm:text-[28px] sm:leading-[36px]">
+              {planMode === "byop"
+                ? "Build Your Own Plan"
+                : `Customize Your ${selectedGoalLabel} Plan`}
+            </h1>
+            <p className="mt-1 text-[13px] text-[#7b7b7b]">
+              {planMode === "byop"
+                ? "Customize each meal slot, portion size, calorie target & solo or shared servings."
+                : GOAL_META_BY_SLUG[selectedGoalSlug]?.subtitle ??
+                  "Tailored macros and meals matched to your health goal."}
+            </p>
+          </div>
 
-          {/* Selected Goal Pill Bar */}
+          {/* Selected Goal / Mode Pill Bar */}
           <div className="flex items-center justify-between rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px]">
-            <span className="font-medium text-[#414c3c]">{selectedGoalLabel}</span>
+            <div className="flex items-center gap-2.5">
+              <span className="rounded-full bg-[#414c3c] px-2.5 py-0.5 text-[11px] font-medium text-[#e2e573]">
+                {planMode === "byop" ? "Custom" : "Goal Plan"}
+              </span>
+              <span className="font-medium text-[#414c3c]">{selectedGoalLabel}</span>
+            </div>
             <button
               type="button"
               onClick={() => setStep(1)}
@@ -510,6 +599,80 @@ export function PlanBuilderView({
           </div>
 
           {error ? <ErrorState message={error} /> : null}
+
+          {planMode === "byop" ? (
+            <>
+              {/* BYOP Card A: Solo or Shared Plan */}
+              <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[20px] leading-[28px] font-medium text-[#414c3c] sm:text-[24px] sm:leading-[32px]">
+                    Solo or Shared Plan
+                  </h2>
+                  <span className="text-[12px] font-medium text-[#5a6554]">
+                    {serveQuantity} {serveQuantity === 1 ? "person" : "people"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-3">
+                  {([
+                    { qty: 1 as const, title: "Solo Plan", sub: "1 serve per meal" },
+                    { qty: 2 as const, title: "Shared (2x)", sub: "2 serves per meal" },
+                    { qty: 3 as const, title: "Family (3x)", sub: "3 serves per meal" },
+                  ]).map((opt) => {
+                    const selected = serveQuantity === opt.qty;
+                    return (
+                      <button
+                        key={opt.qty}
+                        type="button"
+                        onClick={() => setServeQuantity(opt.qty)}
+                        className={`flex cursor-pointer items-center justify-between rounded-[12px] border px-[12px] py-[10px] text-left transition ${
+                          selected
+                            ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                            : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
+                        }`}
+                      >
+                        <div>
+                          <p className="text-[14px] font-semibold text-[#414c3c]">{opt.title}</p>
+                          <p className="text-[11px] text-[#7b7b7b]">{opt.sub}</p>
+                        </div>
+                        <OptionCheckCircle selected={selected} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* BYOP Card B: Custom Calorie Target */}
+              <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+                <h2 className="text-[20px] leading-[28px] font-medium text-[#414c3c] sm:text-[24px] sm:leading-[32px]">
+                  Calorie Target Per Meal
+                </h2>
+                <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-3">
+                  {CALORIE_TARGETS.map((ct) => {
+                    const selected = byopCalorieTarget === ct.id;
+                    return (
+                      <button
+                        key={ct.id}
+                        type="button"
+                        onClick={() => setByopCalorieTarget(ct.id)}
+                        className={`flex cursor-pointer flex-col justify-between rounded-[12px] border px-[12px] py-[10px] text-left transition ${
+                          selected
+                            ? "border-[#a4a8a2] bg-[#f2f5f1]"
+                            : "border-[#ebe0c9] bg-white hover:border-[#c9bfa9]"
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between">
+                          <span className="text-[14px] font-semibold text-[#414c3c]">{ct.label}</span>
+                          <OptionCheckCircle selected={selected} />
+                        </div>
+                        <p className="mt-1 text-[12px] font-medium text-[#414c3c]">{ct.range}</p>
+                        <p className="text-[11px] text-[#7b7b7b]">{ct.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </>
+          ) : null}
 
           {/* Card 1: Select Your Diet */}
           <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
@@ -785,10 +948,52 @@ export function PlanBuilderView({
                 );
               })}
             </div>
+
+            {planMode === "byop" && mealSlots.length > 0 ? (
+              <div className="space-y-2.5 border-t border-[#ebe0c9] pt-3">
+                <p className="text-[12px] font-medium text-[#5a6554]">
+                  Customize meal style per selected slot
+                </p>
+                <div className="space-y-2">
+                  {mealSlots.map((slotId) => (
+                    <div
+                      key={slotId}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[#f8f4ec] px-3 py-2"
+                    >
+                      <span className="text-[13px] font-medium capitalize text-[#414c3c]">
+                        {slotId === "snack" ? "Evening Snacks" : slotId}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {SLOT_STYLE_OPTIONS.map((styleOpt) => {
+                          const active = (slotStyles[slotId] ?? "Balanced") === styleOpt;
+                          return (
+                            <button
+                              key={styleOpt}
+                              type="button"
+                              onClick={() =>
+                                setSlotStyles((prev) => ({ ...prev, [slotId]: styleOpt }))
+                              }
+                              className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                active
+                                  ? "bg-[#414c3c] text-white"
+                                  : "border border-[#ebe0c9] bg-white text-[#414c3c] hover:bg-[#f2f5f1]"
+                              }`}
+                            >
+                              {styleOpt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </section>
 
-          {/* Card 8: Select Quantity Per Meal */}
-          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+          {/* Card 8: Select Quantity Per Meal (shown in Goal mode; BYOP uses Solo/Shared above) */}
+          {planMode === "goal" ? (
+            <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
             <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Select Quantity Per Meal
             </h2>
@@ -811,6 +1016,7 @@ export function PlanBuilderView({
               ))}
             </div>
           </section>
+          ) : null}
 
           {/* Card 9: Spice Level */}
           <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
@@ -886,8 +1092,9 @@ export function PlanBuilderView({
             />
           ) : null}
 
-          {/* Card 1: Contact Details */}
-          <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
+          {/* Card 1: Contact Details (only for unauthenticated/guest users) */}
+          {!initialContact?.isLoggedIn ? (
+            <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">
             <h2 className="text-[22px] leading-[30px] font-medium text-[#414c3c] sm:text-[26px] sm:leading-[34px]">
               Contact Details
             </h2>
@@ -1018,6 +1225,7 @@ export function PlanBuilderView({
               </div>
             ) : null}
           </section>
+          ) : null}
 
           {/* Card 2: Select Duration */}
           <section className="space-y-[12px] rounded-[18px] bg-white px-[18px] py-[14px]">

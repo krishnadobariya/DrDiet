@@ -97,9 +97,15 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
       setError(json.error?.message ?? "Could not skip meal.");
       return;
     }
+    const creditedPaise = (json.data?.creditedPaise as number | undefined) ?? 0;
+    const creditedRupees = Math.round(creditedPaise / 100);
     setNotice({
-      message: "Meal skipped · added to the end of your plan",
-      actionLabel: "Undo",
+      message:
+        creditedRupees > 0
+          ? `Meal skipped · ₹${creditedRupees} credited to your wallet`
+          : "Meal skipped · added to the end of your plan",
+      actionLabel: creditedRupees > 0 ? "View" : "Undo",
+      actionHref: creditedRupees > 0 ? "/wallet" : undefined,
     });
     setModalState(null);
     await refresh();

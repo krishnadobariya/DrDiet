@@ -181,14 +181,19 @@ export function DashboardView({
       return;
     }
 
+    const creditedPaise = (json.data?.creditedPaise as number | undefined) ?? 0;
+    const creditedRupees = Math.round(creditedPaise / 100);
     setNotice({
       message:
         action === "skip"
-          ? "Meal skipped · plan extended"
+          ? creditedRupees > 0
+            ? `Meal skipped · ₹${creditedRupees} credited to your wallet`
+            : "Meal skipped · plan extended"
           : action === "upgrade_request" || action === "downgrade_request"
             ? "Your plan change request was saved for review."
             : `Updated: ${action}`,
-      actionLabel: action === "skip" ? "Undo" : undefined,
+      actionLabel: action === "skip" ? (creditedRupees > 0 ? "View" : "Undo") : undefined,
+      actionHref: action === "skip" && creditedRupees > 0 ? "/wallet" : undefined,
     });
     setModalState(null);
     await refresh();
