@@ -6,6 +6,7 @@ import type {
   PaymentOrderResult,
 } from "@/integrations/payment/types";
 import { getServerEnv } from "@/lib/config/env";
+import { CashfreePaymentAdapter } from "@/integrations/payment/cashfreePayment.adapter";
 
 export class MockPaymentAdapter implements PaymentGateway {
   public readonly providerName = "mock" as const;
@@ -37,6 +38,9 @@ export function getPaymentGateway(): PaymentGateway {
   const { PAYMENT_PROVIDER } = getServerEnv();
   if (PAYMENT_PROVIDER === "mock") {
     return new MockPaymentAdapter();
+  }
+  if (PAYMENT_PROVIDER === "cashfree") {
+    return new CashfreePaymentAdapter();
   }
   throw new Error("Razorpay adapter is not configured yet. Add official docs in docs/providers/ first.");
 }

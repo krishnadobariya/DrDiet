@@ -7,6 +7,7 @@ import { getCouponsList } from "@/services/coupons.service";
 
 const createCouponSchema = z.object({
   code: z.string().trim().min(2, "Coupon code is required").max(32),
+  outletId: uuidLikeSchema.nullable().optional().default(null),
   discountType: z.enum(["fixed", "percentage"]),
   discountValue: z.number().int().min(1),
   minOrderPaise: z.number().int().min(0).default(0),
@@ -37,8 +38,11 @@ async function getOptionalAdminUserId(): Promise<string | null> {
   }
 }
 
-export async function handleListCoupons() {
-  return getCouponsList();
+export async function handleListCoupons(rawOutletId?: string | null) {
+  const parsedOutlet =
+    rawOutletId && rawOutletId !== "all" ? uuidLikeSchema.safeParse(rawOutletId) : null;
+  const outletId = parsedOutlet?.success ? parsedOutlet.data : null;
+  return getCouponsList(outletId);
 }
 
 export async function handleCreateCoupon(body: unknown) {
@@ -53,6 +57,7 @@ export async function handleCreateCoupon(body: unknown) {
   const adminId = await getOptionalAdminUserId();
   return createCouponInDb({
     code: parsed.data.code,
+    outletId: parsed.data.outletId ?? null,
     discountType: parsed.data.discountType,
     discountValue: parsed.data.discountValue,
     minOrderPaise: parsed.data.minOrderPaise,
@@ -81,6 +86,7 @@ export async function handleUpdateCoupon(body: unknown) {
   return updateCouponInDb({
     id: parsed.data.id,
     code: parsed.data.code,
+    outletId: parsed.data.outletId ?? null,
     discountType: parsed.data.discountType,
     discountValue: parsed.data.discountValue,
     minOrderPaise: parsed.data.minOrderPaise,

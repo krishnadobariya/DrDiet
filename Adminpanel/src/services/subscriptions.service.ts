@@ -24,6 +24,7 @@ export interface SubscriptionRecordDto {
   phone: string;
   plan: string;
   goal: string;
+  outletName: string;
   mealsUsed: number;
   mealsTotal: number;
   startDate: string;
@@ -148,6 +149,7 @@ export async function getSubscriptionsList(
       phone: row.customers?.phone ?? row.customers?.email ?? "No contact",
       plan: row.subscription_plans?.name ?? "Custom Plan",
       goal: row.nutrition_goals?.name ?? "General Wellness",
+      outletName: row.outlets?.name ?? "—",
       mealsUsed,
       mealsTotal: row.total_meals_purchased,
       startDate: row.start_date,

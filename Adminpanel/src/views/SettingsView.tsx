@@ -11,6 +11,25 @@ import type {
   NotificationTemplateDto,
   SettingsPageDataDto,
 } from "@/services/settings.service";
+import type { ShellRoleDto } from "@/services/roles.service";
+
+const ADMIN_SECTION_OPTIONS: Array<{ href: string; label: string }> = [
+  { href: "/", label: "Overview" },
+  { href: "/cancellations", label: "Cancellation approvals" },
+  { href: "/subscriptions", label: "Subscriptions" },
+  { href: "/orders", label: "Daily orders" },
+  { href: "/meals", label: "Catalogue" },
+  { href: "/menus", label: "Menus" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/coupons", label: "Coupons" },
+  { href: "/customers", label: "Customers" },
+  { href: "/payments", label: "Payments & wallet" },
+  { href: "/support", label: "Support" },
+  { href: "/delivery", label: "Delivery" },
+  { href: "/reports", label: "Reports" },
+  { href: "/kitchen", label: "Kitchen" },
+  { href: "/settings", label: "Settings & audit" },
+];
 
 interface SettingsViewProps {
   initialData: SettingsPageDataDto;
@@ -40,6 +59,13 @@ export function SettingsView({ initialData }: SettingsViewProps) {
     initialData.roles[0]?.code ?? "business_admin",
   );
   const [staffOutletId, setStaffOutletId] = useState<string>("");
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [editingRole, setEditingRole] = useState<ShellRoleDto | null>(null);
+  const [roleName, setRoleName] = useState("");
+  const [roleCodeInput, setRoleCodeInput] = useState("");
+  const [roleDesc, setRoleDesc] = useState("");
+  const [roleAllowedHrefs, setRoleAllowedHrefs] = useState<string[]>(["/"]);
+  const [roleCanSwitchOutlet, setRoleCanSwitchOutlet] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const refreshSettings = useCallback(async () => {
@@ -119,6 +145,89 @@ export function SettingsView({ initialData }: SettingsViewProps) {
       await refreshSettings();
     } catch (err) {
       showAdminToast(err instanceof Error ? err.message : "Failed to save rules", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openNewRoleModal = () => {
+    setEditingRole(null);
+    setRoleName("");
+    setRoleCodeInput("");
+    setRoleDesc("");
+    setRoleAllowedHrefs(["/", "/orders"]);
+    setRoleCanSwitchOutlet(false);
+    setRoleModalOpen(true);
+  };
+
+  const openEditRoleModal = (role: ShellRoleDto) => {
+    setEditingRole(role);
+    setRoleName(role.label);
+    setRoleCodeInput(role.code);
+    setRoleDesc(role.description);
+    setRoleAllowedHrefs(role.allowedHrefs.length > 0 ? role.allowedHrefs : ["/"]);
+    setRoleCanSwitchOutlet(role.canSwitchOutlet);
+    setRoleModalOpen(true);
+  };
+
+  const toggleRoleHref = (href: string) => {
+    setRoleAllowedHrefs((prev) =>
+      prev.includes(href) ? prev.filter((h) => h !== href) : [...prev, href],
+    );
+  };
+
+  const handleSaveRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (roleAllowedHrefs.length === 0) {
+      showAdminToast("Select at least one section", "Choose at least one page for this role.");
+      return;
+    }
+
+    const firstAllowed = ADMIN_SECTION_OPTIONS.find((opt) => roleAllowedHrefs.includes(opt.href));
+    const defaultHref = firstAllowed?.href ?? roleAllowedHrefs[0] ?? "/";
+    const defaultLabel = firstAllowed?.label ?? "Overview";
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          editingRole
+            ? {
+                action: "update_role_permissions",
+                roleCode: editingRole.code,
+                name: roleName.trim(),
+                description: roleDesc.trim(),
+                allowedHrefs: roleAllowedHrefs,
+                canSwitchOutlet: roleCanSwitchOutlet,
+                defaultHref,
+                defaultLabel,
+              }
+            : {
+                action: "create_role",
+                code: roleCodeInput.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_"),
+                name: roleName.trim(),
+                description: roleDesc.trim(),
+                allowedHrefs: roleAllowedHrefs,
+                canSwitchOutlet: roleCanSwitchOutlet,
+                defaultHref,
+                defaultLabel,
+              },
+        ),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Failed to save role");
+
+      setRoleModalOpen(false);
+      showAdminToast(
+        editingRole ? "Permissions updated" : "Role created",
+        `${roleName.trim()} saved and active in Adminpanel.`,
+      );
+      await Promise.all([refreshSettings(), refreshShellMeta()]);
+    } catch (err) {
+      showAdminToast("Failed to save role", err instanceof Error ? err.message : "Error");
     } finally {
       setBusy(false);
     }
@@ -246,6 +355,13 @@ export function SettingsView({ initialData }: SettingsViewProps) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={openNewRoleModal}
+                className="cursor-pointer rounded-full bg-[#414c3c] px-3.5 py-1 text-[11.5px] font-medium text-white hover:bg-[#343d30]"
+              >
+                + New role
+              </button>
+              <button
+                type="button"
                 onClick={() => setAddUserOpen(true)}
                 className="cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-3.5 py-1 text-[11.5px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
               >
@@ -289,6 +405,45 @@ export function SettingsView({ initialData }: SettingsViewProps) {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="mt-4 border-t border-[#ebe0c9] pt-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8d887e]">
+              Roles &amp; access ({data.roles.length})
+            </p>
+            <div className="mt-2 divide-y divide-[#ebe0c9]/60">
+              {data.roles.map((role) => (
+                <div
+                  key={role.code}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-[12px]"
+                >
+                  <div>
+                    <span className="font-medium text-[#1a1818]">{role.label}</span>
+                    <span className="ml-2 rounded bg-[#f8f4ec] px-1.5 py-0.5 font-mono text-[10.5px] text-[#5a6554]">
+                      {role.code}
+                    </span>
+                    {role.description ? (
+                      <span className="ml-2 text-[11px] text-[#7b7b7b]">{role.description}</span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[#f2f5f1] px-2.5 py-0.5 text-[10.5px] font-medium text-[#414c3c]">
+                      {role.allowedHrefs.length} sections
+                    </span>
+                    <span className="rounded-full bg-[#f8f4ec] px-2.5 py-0.5 text-[10.5px] font-medium text-[#5a6554]">
+                      {role.canSwitchOutlet ? "All outlets" : "Assigned outlet"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openEditRoleModal(role)}
+                      className="cursor-pointer rounded-full border border-[#d6cfc0] bg-white px-3 py-0.5 text-[11px] font-medium text-[#1a1818] hover:bg-[#f8f4ec]"
+                    >
+                      Edit permissions
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {data.staffUsers.length > 0 ? (
@@ -645,6 +800,106 @@ export function SettingsView({ initialData }: SettingsViewProps) {
                 </option>
               ))}
             </select>
+          </div>
+        </div>
+      </FormModal>
+
+      {/* Create / Edit Role & Permissions */}
+      <FormModal
+        open={roleModalOpen}
+        title={editingRole ? `Edit permissions: ${editingRole.label}` : "Create new role"}
+        submitLabel={busy ? "Saving..." : editingRole ? "Save permissions" : "Create role"}
+        onCancel={() => {
+          if (!busy) setRoleModalOpen(false);
+        }}
+        onSubmit={(e) => void handleSaveRole(e)}
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11.5px] font-medium text-[#1a1818]">
+                Role name *
+              </label>
+              <input
+                type="text"
+                required
+                value={roleName}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setRoleName(val);
+                  if (!editingRole) {
+                    setRoleCodeInput(
+                      val
+                        .trim()
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "_")
+                        .replace(/^_|_$/g, ""),
+                    );
+                  }
+                }}
+                placeholder="e.g. Outlet Manager"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11.5px] font-medium text-[#1a1818]">
+                Role code *
+              </label>
+              <input
+                type="text"
+                required
+                disabled={Boolean(editingRole)}
+                value={roleCodeInput}
+                onChange={(e) => setRoleCodeInput(e.target.value)}
+                placeholder="e.g. outlet_manager"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 font-mono text-[12px] disabled:bg-[#f8f4ec]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11.5px] font-medium text-[#1a1818]">
+              Description
+            </label>
+            <input
+              type="text"
+              value={roleDesc}
+              onChange={(e) => setRoleDesc(e.target.value)}
+              placeholder="Short summary of what this role manages"
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
+            />
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#ebe0c9] bg-[#fcfaf6] px-3 py-2 text-[12px] text-[#1a1818]">
+            <input
+              type="checkbox"
+              checked={roleCanSwitchOutlet}
+              onChange={(e) => setRoleCanSwitchOutlet(e.target.checked)}
+              className="h-4 w-4 accent-[#414c3c]"
+            />
+            <span>Allow switching across all outlets</span>
+          </label>
+
+          <div>
+            <p className="text-[11.5px] font-medium text-[#1a1818]">
+              Allowed Adminpanel sections *
+            </p>
+            <div className="mt-1.5 grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto rounded-lg border border-[#ebe0c9] bg-[#fcfaf6] p-2.5">
+              {ADMIN_SECTION_OPTIONS.map((sec) => (
+                <label
+                  key={sec.href}
+                  className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[11.5px] text-[#1a1818] hover:bg-white"
+                >
+                  <input
+                    type="checkbox"
+                    checked={roleAllowedHrefs.includes(sec.href)}
+                    onChange={() => toggleRoleHref(sec.href)}
+                    className="h-3.5 w-3.5 accent-[#414c3c]"
+                  />
+                  <span>{sec.label}</span>
+                </label>
+              ))}
+            </div>
           </div>
         </div>
       </FormModal>

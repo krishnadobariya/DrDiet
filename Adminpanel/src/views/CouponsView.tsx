@@ -6,6 +6,7 @@ import { FormModal } from "@/components/FormModal";
 import { showAdminToast } from "@/components/AdminToast";
 import { AdminEmptyState } from "@/components/AdminEmptyState";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useAdminShell } from "@/components/AdminOutletContext";
 import type { CouponItemDto, CouponUiStatus } from "@/services/coupons.service";
 
 const CHECKOUT_MESSAGES = [
@@ -37,6 +38,7 @@ interface CouponsViewProps {
 }
 
 export function CouponsView({ initialCoupons }: CouponsViewProps) {
+  const { selectedOutletId, outlets } = useAdminShell();
   const [coupons, setCoupons] = useState<CouponItemDto[]>(initialCoupons);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -50,6 +52,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
 
   const [showNewModal, setShowNewModal] = useState(false);
   const [newCode, setNewCode] = useState("");
+  const [newOutletId, setNewOutletId] = useState("");
   const [newType, setNewType] = useState<"fixed" | "percentage">("fixed");
   const [newValue, setNewValue] = useState("200");
   const [newMaxDiscount, setNewMaxDiscount] = useState("");
@@ -62,9 +65,13 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
 
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
 
-  const refreshCoupons = useCallback(async () => {
+  const refreshCoupons = useCallback(async (outletOverride?: string) => {
     try {
-      const res = await fetch("/api/coupons", { cache: "no-store" });
+      const targetOutlet = outletOverride ?? selectedOutletId;
+      const params = new URLSearchParams();
+      if (targetOutlet && targetOutlet !== "all") params.set("outletId", targetOutlet);
+      const qs = params.toString();
+      const res = await fetch(`/api/coupons${qs ? `?${qs}` : ""}`, { cache: "no-store" });
       if (!res.ok) return;
       const json = (await res.json()) as { coupons: CouponItemDto[] };
       setCoupons(json.coupons);
@@ -75,7 +82,34 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
     } catch {
       // Ignore transient errors
     }
-  }, []);
+  }, [selectedOutletId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const params = new URLSearchParams();
+        if (selectedOutletId && selectedOutletId !== "all") {
+          params.set("outletId", selectedOutletId);
+        }
+        const qs = params.toString();
+        const res = await fetch(`/api/coupons${qs ? `?${qs}` : ""}`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const json = (await res.json()) as { coupons: CouponItemDto[] };
+        if (cancelled) return;
+        setCoupons(json.coupons);
+        setDraft((prev) => {
+          if (!prev) return json.coupons[0] ?? null;
+          return json.coupons.find((c) => c.id === prev.id) ?? json.coupons[0] ?? null;
+        });
+      } catch {
+        // Ignore transient errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOutletId]);
 
   useEffect(() => {
     let channel: ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]> | null =
@@ -139,6 +173,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: cleanCode,
+          outletId: newOutletId || null,
           discountType: newType,
           discountValue,
           minOrderPaise: Math.max(0, Number.parseInt(newMinOrder, 10) || 0) * 100,
@@ -185,6 +220,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
         body: JSON.stringify({
           id: draft.id,
           code: draft.code.trim().toUpperCase(),
+          outletId: draft.outletId ?? null,
           discountType: draft.discountType === "Fixed amount" ? "fixed" : "percentage",
           discountValue: draft.valueNum,
           minOrderPaise: draft.minOrderPaise,
@@ -255,7 +291,10 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
 
             <button
               type="button"
-              onClick={() => setShowNewModal(true)}
+              onClick={() => {
+                setNewOutletId(selectedOutletId !== "all" ? selectedOutletId : "");
+                setShowNewModal(true);
+              }}
               className="cursor-pointer rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
             >
               + New coupon
@@ -275,6 +314,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                 <thead>
                   <tr className="border-b border-[#ebe0c9] text-[11px] font-medium text-[#8d887e]">
                     <th className="pb-2.5 font-medium">Code</th>
+                    <th className="pb-2.5 font-medium">Outlet</th>
                     <th className="pb-2.5 font-medium">Discount</th>
                     <th className="pb-2.5 font-medium">Min order</th>
                     <th className="pb-2.5 font-medium">Valid</th>
@@ -294,6 +334,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                         }`}
                       >
                         <td className="py-3 font-semibold text-[#1a1818]">{c.code}</td>
+                        <td className="py-3 text-[#5a6554]">{c.outletName}</td>
                         <td className="py-3 text-[#1a1818]">{c.discountSummary}</td>
                         <td className="py-3 text-[#5a6554]">
                           {c.minOrderPaise > 0 ? formatInr(c.minOrderPaise) : "None"}
@@ -379,6 +420,30 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                 onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase() })}
                 className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] px-2.5 py-1 text-[12px] font-semibold text-[#1a1818]"
               />
+            </div>
+
+            <div>
+              <label className="block text-[10.5px] text-[#7b7b7b]">Outlet</label>
+              <select
+                value={draft.outletId ?? ""}
+                onChange={(e) => {
+                  const val = e.target.value || null;
+                  const matched = outlets.find((o) => o.id === val);
+                  setDraft({
+                    ...draft,
+                    outletId: val,
+                    outletName: matched?.name ?? "All outlets",
+                  });
+                }}
+                className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1 text-[12px] text-[#1a1818]"
+              >
+                <option value="">All outlets</option>
+                {outlets.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -616,6 +681,22 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                 <option value="percentage">Percentage (%)</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-[#1a1818]">Outlet</label>
+            <select
+              value={newOutletId}
+              onChange={(e) => setNewOutletId(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
+            >
+              <option value="">All outlets</option>
+              {outlets.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="grid grid-cols-3 gap-2">

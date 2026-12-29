@@ -18,6 +18,7 @@ export interface CustomerRecordDto {
   phone: string;
   plan: string;
   goal: string;
+  outletName: string;
   area: string;
   status: CustomerUiStatus;
   diet: string;
@@ -114,6 +115,7 @@ export async function getCustomersList(outletId: string | null): Promise<Custome
       phone: c.phone ?? "No phone",
       plan: planName,
       goal: goalName,
+      outletName: latestSub?.outlets?.name ?? "—",
       area: primaryAddr?.locality ?? "—",
       status: uiStatus,
       diet: profile?.dietary_preferences?.name ?? "Not recorded",

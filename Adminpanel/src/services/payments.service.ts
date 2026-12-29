@@ -10,6 +10,7 @@ export interface TransactionRowDto {
   customer: string;
   type: string;
   gatewayRef: string;
+  outletName: string;
   method: string;
   amountPaise: number;
   status: "Paid" | "Failed" | "Pending";
@@ -48,8 +49,10 @@ function capitalize(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
 }
 
-export async function getPaymentsPageData(): Promise<PaymentsPageDataDto> {
-  const raw = await fetchPaymentsPageRaw();
+export async function getPaymentsPageData(
+  outletId: string | null = null,
+): Promise<PaymentsPageDataDto> {
+  const raw = await fetchPaymentsPageRaw(outletId);
   const now = new Date();
   const monthStartIso = getIstMonthStartIso(now);
   const last7DaysIso = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -84,6 +87,7 @@ export async function getPaymentsPageData(): Promise<PaymentsPageDataDto> {
       customer: a.customers?.full_name ?? "Customer",
       type: payment ? "Subscription" : "Checkout attempt",
       gatewayRef: a.provider_payment_id ?? a.provider_order_id ?? a.id.slice(0, 12),
+      outletName: a.outlet_name,
       method: capitalize(a.provider),
       amountPaise: a.amount_paise,
       status,

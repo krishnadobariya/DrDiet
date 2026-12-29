@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { FormModal } from "@/components/FormModal";
 import { showAdminToast } from "@/components/AdminToast";
 import { AdminEmptyState } from "@/components/AdminEmptyState";
 import { AdminErrorState } from "@/components/AdminErrorState";
@@ -57,6 +58,16 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [confirmSuspendOpen, setConfirmSuspendOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [addCustomerOpen, setAddCustomerOpen] = useState(false);
+  const [newFullName, setNewFullName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newLine1, setNewLine1] = useState("");
+  const [newLocality, setNewLocality] = useState("");
+  const [newCity, setNewCity] = useState("Bangalore");
+  const [newState, setNewState] = useState("Karnataka");
+  const [newPinCode, setNewPinCode] = useState("");
+  const [newReason, setNewReason] = useState("Manual onboarding by admin");
 
   const [activityModal, setActivityModal] = useState<"orders" | "wallet" | null>(null);
   const [activityLoading, setActivityLoading] = useState(false);
@@ -343,6 +354,13 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
                 </span>
               </div>
             ))}
+            <button
+              type="button"
+              onClick={() => setAddCustomerOpen(true)}
+              className="ml-auto cursor-pointer rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
+            >
+              + Add customer
+            </button>
           </div>
 
           <div
@@ -355,6 +373,7 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
                   <th className="pb-2.5 font-medium">Phone</th>
                   <th className="pb-2.5 font-medium">Plan</th>
                   <th className="pb-2.5 font-medium">Goal</th>
+                  <th className="pb-2.5 font-medium">Outlet</th>
                   <th className="pb-2.5 font-medium">Area</th>
                   <th className="pb-2.5 font-medium">Status</th>
                 </tr>
@@ -390,6 +409,7 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
                         <td className="py-3 text-[#5a6554] tabular-nums">{c.phone}</td>
                         <td className="py-3 text-[#1a1818]">{c.plan}</td>
                         <td className="py-3 text-[#1a1818]">{c.goal}</td>
+                        <td className="py-3 text-[#5a6554]">{c.outletName}</td>
                         <td className="py-3 text-[#5a6554]">{c.area}</td>
                         <td className="py-3">
                           <span
@@ -511,6 +531,10 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
             <div>
               <h3 className="text-[12px] font-semibold text-[#1a1818]">Orders and payments</h3>
               <dl className="mt-1 space-y-1 text-[11.5px]">
+                <div className="flex justify-between">
+                  <dt className="text-[#8d887e]">Outlet</dt>
+                  <dd className="font-medium text-[#1a1818]">{selected.outletName}</dd>
+                </div>
                 <div className="flex justify-between">
                   <dt className="text-[#8d887e]">Next delivery</dt>
                   <dd className="font-medium text-[#1a1818]">{selected.nextDelivery}</dd>
@@ -775,6 +799,174 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
           </div>
         </div>
       ) : null}
+
+      <FormModal
+        open={addCustomerOpen}
+        title="Add customer manually"
+        submitLabel={saving ? "Creating..." : "Create customer"}
+        onCancel={() => {
+          if (!saving) setAddCustomerOpen(false);
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (saving) return;
+          void (async () => {
+            setSaving(true);
+            try {
+              const res = await fetch("/api/customers", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  fullName: newFullName.trim(),
+                  phone: newPhone.trim(),
+                  email: newEmail.trim() || null,
+                  line1: newLine1.trim(),
+                  locality: newLocality.trim(),
+                  city: newCity.trim(),
+                  state: newState.trim(),
+                  pinCode: newPinCode.trim(),
+                  reason: newReason.trim() || "Manual onboarding by admin",
+                }),
+              });
+              const json = (await res.json()) as {
+                ok?: boolean;
+                customer?: { id: string; full_name: string };
+                error?: string;
+              };
+              if (!res.ok) throw new Error(json.error ?? "Failed to create customer");
+
+              setAddCustomerOpen(false);
+              setNewFullName("");
+              setNewPhone("");
+              setNewEmail("");
+              setNewLine1("");
+              setNewLocality("");
+              setNewPinCode("");
+              showAdminToast(
+                "Customer added",
+                `${json.customer?.full_name ?? "Customer"} created in Supabase.`,
+              );
+              await fetchCustomers(selectedOutletId, false);
+              if (json.customer?.id) setSelectedId(json.customer.id);
+            } catch (err) {
+              showAdminToast(
+                "Failed to add customer",
+                err instanceof Error ? err.message : "Error",
+              );
+            } finally {
+              setSaving(false);
+            }
+          })();
+        }}
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">Full name *</label>
+              <input
+                type="text"
+                required
+                value={newFullName}
+                onChange={(e) => setNewFullName(e.target.value)}
+                placeholder="e.g. Aarav Mehta"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">Phone *</label>
+              <input
+                type="tel"
+                required
+                value={newPhone}
+                onChange={(e) => setNewPhone(e.target.value)}
+                placeholder="e.g. 9876543210"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-[#1a1818]">Email (optional)</label>
+            <input
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="e.g. aarav@example.com"
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">
+                Address line 1 (optional)
+              </label>
+              <input
+                type="text"
+                value={newLine1}
+                onChange={(e) => setNewLine1(e.target.value)}
+                placeholder="Flat / Street"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">Area / Locality</label>
+              <input
+                type="text"
+                value={newLocality}
+                onChange={(e) => setNewLocality(e.target.value)}
+                placeholder="e.g. Koramangala"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">City</label>
+              <input
+                type="text"
+                value={newCity}
+                onChange={(e) => setNewCity(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">State</label>
+              <input
+                type="text"
+                value={newState}
+                onChange={(e) => setNewState(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">PIN code</label>
+              <input
+                type="text"
+                maxLength={6}
+                value={newPinCode}
+                onChange={(e) => setNewPinCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="560034"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-[#1a1818]">
+              Reason for audit log *
+            </label>
+            <input
+              type="text"
+              required
+              value={newReason}
+              onChange={(e) => setNewReason(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+            />
+          </div>
+        </div>
+      </FormModal>
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export interface RawCouponRow {
   id: string;
   code: string;
+  outlet_id: string | null;
+  outlets: { name: string } | null;
   discount_type: "fixed" | "percentage";
   discount_value: number;
   min_order_paise: number;
@@ -17,21 +19,42 @@ export interface RawCouponRow {
   created_at: string;
 }
 
-export async function listCouponsRaw(): Promise<RawCouponRow[]> {
+export async function listCouponsRaw(outletId: string | null = null): Promise<RawCouponRow[]> {
   const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("coupons")
     .select(
-      "id, code, discount_type, discount_value, min_order_paise, max_discount_paise, valid_from, valid_to, total_usage_limit, per_customer_limit, usage_count, is_active, created_at",
+      "id, code, outlet_id, outlets ( name ), discount_type, discount_value, min_order_paise, max_discount_paise, valid_from, valid_to, total_usage_limit, per_customer_limit, usage_count, is_active, created_at",
     )
     .order("created_at", { ascending: false });
 
-  if (error) throw new Error(`Failed to fetch coupons: ${error.message}`);
-  return (data ?? []) as RawCouponRow[];
+  if (outletId) {
+    query = query.or(`outlet_id.eq.${outletId},outlet_id.is.null`);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    if (error.message.includes("schema cache") || error.message.includes("outlet_id")) {
+      const fallback = await supabase
+        .from("coupons")
+        .select(
+          "id, code, discount_type, discount_value, min_order_paise, max_discount_paise, valid_from, valid_to, total_usage_limit, per_customer_limit, usage_count, is_active, created_at",
+        )
+        .order("created_at", { ascending: false });
+      if (fallback.error) throw new Error(`Failed to fetch coupons: ${fallback.error.message}`);
+      return ((fallback.data ?? []) as Array<Omit<RawCouponRow, "outlet_id" | "outlets">>).map(
+        (r) => ({ ...r, outlet_id: null, outlets: null }),
+      );
+    }
+    throw new Error(`Failed to fetch coupons: ${error.message}`);
+  }
+  return (data ?? []) as unknown as RawCouponRow[];
 }
 
 export async function createCouponInDb(params: {
   code: string;
+  outletId: string | null;
   discountType: "fixed" | "percentage";
   discountValue: number;
   minOrderPaise: number;
@@ -48,6 +71,7 @@ export async function createCouponInDb(params: {
     .from("coupons")
     .insert({
       code: params.code.trim().toUpperCase(),
+      outlet_id: params.outletId,
       discount_type: params.discountType,
       discount_value: params.discountValue,
       min_order_paise: params.minOrderPaise,
@@ -80,6 +104,7 @@ export async function createCouponInDb(params: {
 export async function updateCouponInDb(params: {
   id: string;
   code: string;
+  outletId: string | null;
   discountType: "fixed" | "percentage";
   discountValue: number;
   minOrderPaise: number;
@@ -105,6 +130,7 @@ export async function updateCouponInDb(params: {
     .from("coupons")
     .update({
       code: params.code.trim().toUpperCase(),
+      outlet_id: params.outletId,
       discount_type: params.discountType,
       discount_value: params.discountValue,
       min_order_paise: params.minOrderPaise,

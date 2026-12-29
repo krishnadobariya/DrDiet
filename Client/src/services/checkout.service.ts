@@ -3,6 +3,8 @@ import { CheckoutModel, type CreateCheckoutInput } from "@/models/checkout.model
 import { PricingService } from "@/services/pricing.service";
 import { SubscriptionService } from "@/services/subscription.service";
 import { getPaymentGateway, MockPaymentAdapter } from "@/integrations/payment/mockPayment.adapter";
+import { CashfreePaymentAdapter } from "@/integrations/payment/cashfreePayment.adapter";
+import { getServerEnv } from "@/lib/config/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { AppError } from "@/lib/errors";
 import { formatPaiseInr } from "@/lib/money";
@@ -66,11 +68,17 @@ export const CheckoutService = {
     const endDate = scheduledDates[scheduledDates.length - 1] ?? input.startDate;
 
     const gateway = getPaymentGateway();
+    const serverEnv = getServerEnv();
+    const customerContact = await CheckoutModel.getCustomerContact(customerId);
+    const appBaseUrl = serverEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
     const orderResult = await gateway.createOrder({
       checkoutId: input.idempotencyKey,
       amountPaise: finalPayablePaise,
       currency: "INR",
       idempotencyKey: input.idempotencyKey,
+      customer: customerContact,
+      returnUrl: `${appBaseUrl}/checkout?order_id={order_id}`,
+      notifyUrl: `${appBaseUrl}/api/webhooks/payment`,
     });
 
     const pending = await CheckoutModel.createPendingCheckoutAndAttempt({
@@ -109,6 +117,9 @@ export const CheckoutService = {
       finalPayablePaise,
       totalMeals,
       bandName: input.isTrial ? "One-Time Trial (₹99)" : quote.bandName,
+      provider: orderResult.provider,
+      paymentSessionId: orderResult.paymentSessionId ?? null,
+      cashfreeEnv: gateway.providerName === "cashfree" ? serverEnv.CASHFREE_ENV : null,
       demoMode: gateway.providerName === "mock",
     };
   },
@@ -230,6 +241,101 @@ export const CheckoutService = {
       providerPaymentId: payload.providerPaymentId,
       status: mappedStatus,
       rawPayload: payload,
+    });
+  },
+
+  /**
+   * Server-side verification of a Cashfree payment attempt after checkout modal/redirect.
+   */
+  async verifyGatewayPayment(params: { customerId: string; paymentAttemptId: string }) {
+    const attempt = await CheckoutModel.getPaymentAttemptForCustomer(
+      params.paymentAttemptId,
+      params.customerId
+    );
+    if (!attempt) {
+      throw new AppError("NOT_FOUND", "Payment attempt not found.");
+    }
+
+    if (attempt.provider !== "cashfree") {
+      throw new AppError("VALIDATION_ERROR", "Server verification is only supported for live gateways.");
+    }
+
+    if (!attempt.provider_order_id) {
+      throw new AppError("VALIDATION_ERROR", "Missing provider order ID for payment attempt.");
+    }
+
+    const adapter = new CashfreePaymentAdapter();
+    const verified = await adapter.fetchOrderStatus(attempt.provider_order_id);
+
+    return this.handleVerifiedPaymentEvent({
+      provider: "cashfree",
+      providerEventId: `cf_verify_${verified.providerOrderId}_${verified.status}`,
+      paymentAttemptId: attempt.id,
+      providerPaymentId: verified.providerPaymentId,
+      status: verified.status,
+      rawPayload: verified.rawPayload,
+    });
+  },
+
+  /**
+   * Processes a verified Cashfree webhook payload.
+   */
+  async handleCashfreeWebhook(params: {
+    rawBody: string;
+    signature: string;
+    timestamp: string;
+  }) {
+    const adapter = new CashfreePaymentAdapter();
+    if (!adapter.verifyWebhookSignature(params.rawBody, params.signature, params.timestamp)) {
+      throw new AppError("UNAUTHORIZED", "Invalid Cashfree webhook signature.");
+    }
+
+    const parsed = JSON.parse(params.rawBody) as {
+      type?: string;
+      event_time?: string;
+      data?: {
+        order?: { order_id?: string };
+        payment?: { cf_payment_id?: string | number; payment_status?: string };
+      };
+    };
+
+    const providerOrderId = parsed.data?.order?.order_id;
+    if (!providerOrderId) {
+      throw new AppError("VALIDATION_ERROR", "Missing order_id in Cashfree webhook payload.");
+    }
+
+    const attempt = await CheckoutModel.findPaymentAttemptByProviderOrderId(providerOrderId);
+    if (!attempt) {
+      throw new AppError("NOT_FOUND", "Payment attempt not found for Cashfree order.");
+    }
+
+    const eventType = (parsed.type ?? "").toUpperCase();
+    const paymentStatus = (parsed.data?.payment?.payment_status ?? "").toUpperCase();
+    let status: "succeeded" | "failed" | "pending" | "timed_out" = "pending";
+
+    if (eventType === "PAYMENT_SUCCESS_WEBHOOK" || paymentStatus === "SUCCESS") {
+      status = "succeeded";
+    } else if (
+      eventType === "PAYMENT_FAILED_WEBHOOK" ||
+      eventType === "PAYMENT_USER_DROPPED_WEBHOOK" ||
+      paymentStatus === "FAILED" ||
+      paymentStatus === "USER_DROPPED"
+    ) {
+      status = "failed";
+    }
+
+    const providerPaymentId = String(
+      parsed.data?.payment?.cf_payment_id ?? attempt.provider_order_id ?? providerOrderId
+    );
+    const providerEventId = `cf_wh_${providerOrderId}_${eventType || paymentStatus}_${parsed.event_time ?? params.timestamp}`;
+
+    return this.handleVerifiedPaymentEvent({
+      provider: "cashfree",
+      providerEventId,
+      paymentAttemptId: attempt.id,
+      providerPaymentId,
+      status,
+      rawPayload: parsed as unknown as Record<string, unknown>,
     });
   },
 };

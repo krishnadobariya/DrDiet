@@ -7,9 +7,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const coupons = await handleListCoupons();
+    const outletId = request.nextUrl.searchParams.get("outletId");
+    const coupons = await handleListCoupons(outletId);
     return NextResponse.json({ coupons }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to load coupons";

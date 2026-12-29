@@ -125,3 +125,154 @@ export async function toggleStaffUserActiveInDb(params: {
     reason: `Staff status changed to ${params.isActive ? "Active" : "Inactive"}`,
   });
 }
+
+async function upsertRoleAccessConfig(params: {
+  roleCode: string;
+  allowedHrefs: string[];
+  canSwitchOutlet: boolean;
+  defaultHref: string;
+  defaultLabel: string;
+}) {
+  const supabase = createSupabaseAdminClient();
+  const { data: existingSetting } = await supabase
+    .from("business_settings")
+    .select("value")
+    .eq("key", "role_permissions_config")
+    .maybeSingle();
+
+  const currentVal = (existingSetting?.value ?? {}) as Record<string, unknown>;
+  const currentAccess =
+    currentVal.access && typeof currentVal.access === "object"
+      ? (currentVal.access as Record<string, unknown>)
+      : {};
+
+  const nextVal = {
+    ...currentVal,
+    access: {
+      ...currentAccess,
+      [params.roleCode]: {
+        allowedHrefs: params.allowedHrefs,
+        canSwitchOutlet: params.canSwitchOutlet,
+        defaultHref: params.defaultHref,
+        defaultLabel: params.defaultLabel,
+      },
+    },
+  };
+
+  const { error } = await supabase
+    .from("business_settings")
+    .upsert(
+      { key: "role_permissions_config", value: nextVal, updated_at: new Date().toISOString() },
+      { onConflict: "key" },
+    );
+  if (error) throw new Error(error.message);
+}
+
+export async function createRoleInDb(params: {
+  code: string;
+  name: string;
+  description: string;
+  allowedHrefs: string[];
+  canSwitchOutlet: boolean;
+  defaultHref: string;
+  defaultLabel: string;
+  adminId: string | null;
+}) {
+  const supabase = createSupabaseAdminClient();
+  const normalizedCode = params.code.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+
+  const { data: existing } = await supabase
+    .from("roles")
+    .select("code")
+    .eq("code", normalizedCode)
+    .maybeSingle();
+
+  if (existing) {
+    throw new Error(`Role code "${normalizedCode}" already exists.`);
+  }
+
+  const { data: role, error: roleErr } = await supabase
+    .from("roles")
+    .insert({
+      code: normalizedCode,
+      name: params.name.trim(),
+      description: params.description.trim() || null,
+    })
+    .select("code, name, description")
+    .single();
+
+  if (roleErr || !role) throw new Error(roleErr?.message ?? "Failed to create role");
+
+  await upsertRoleAccessConfig({
+    roleCode: normalizedCode,
+    allowedHrefs: params.allowedHrefs,
+    canSwitchOutlet: params.canSwitchOutlet,
+    defaultHref: params.defaultHref,
+    defaultLabel: params.defaultLabel,
+  });
+
+  await supabase.from("audit_logs").insert({
+    actor_id: params.adminId,
+    actor_role: "super_admin",
+    action: "role.create",
+    entity_type: "roles",
+    entity_id: normalizedCode,
+    reason: `Created role ${params.name.trim()} (${normalizedCode})`,
+    after_state: {
+      code: normalizedCode,
+      name: params.name.trim(),
+      allowedHrefs: params.allowedHrefs,
+      canSwitchOutlet: params.canSwitchOutlet,
+    },
+  });
+
+  return role;
+}
+
+export async function updateRolePermissionsInDb(params: {
+  roleCode: string;
+  name: string;
+  description: string;
+  allowedHrefs: string[];
+  canSwitchOutlet: boolean;
+  defaultHref: string;
+  defaultLabel: string;
+  adminId: string | null;
+}) {
+  const supabase = createSupabaseAdminClient();
+
+  const { error: roleErr } = await supabase
+    .from("roles")
+    .update({
+      name: params.name.trim(),
+      description: params.description.trim() || null,
+    })
+    .eq("code", params.roleCode);
+
+  if (roleErr) throw new Error(roleErr.message);
+
+  await upsertRoleAccessConfig({
+    roleCode: params.roleCode,
+    allowedHrefs: params.allowedHrefs,
+    canSwitchOutlet: params.canSwitchOutlet,
+    defaultHref: params.defaultHref,
+    defaultLabel: params.defaultLabel,
+  });
+
+  await supabase.from("audit_logs").insert({
+    actor_id: params.adminId,
+    actor_role: "super_admin",
+    action: "role.update_permissions",
+    entity_type: "roles",
+    entity_id: params.roleCode,
+    reason: `Updated permissions for ${params.name.trim()}`,
+    after_state: {
+      code: params.roleCode,
+      name: params.name.trim(),
+      allowedHrefs: params.allowedHrefs,
+      canSwitchOutlet: params.canSwitchOutlet,
+    },
+  });
+
+  return { updated: true };
+}

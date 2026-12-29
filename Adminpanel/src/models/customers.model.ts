@@ -46,7 +46,7 @@ export async function listCustomersRaw(outletId: string | null) {
     supabase
       .from("subscriptions")
       .select(
-        "id, customer_id, outlet_id, status, total_meals_purchased, meals_remaining, created_at, subscription_plans ( name ), nutrition_goals ( name )",
+        "id, customer_id, outlet_id, status, total_meals_purchased, meals_remaining, created_at, outlets ( name ), subscription_plans ( name ), nutrition_goals ( name )",
       )
       .order("created_at", { ascending: false }),
     supabase
@@ -116,6 +116,7 @@ export async function listCustomersRaw(outletId: string | null) {
     created_at: string;
     subscription_plans: { name: string } | null;
     nutrition_goals: { name: string } | null;
+    outlets: { name: string } | null;
   }>;
 
   if (outletId) {
@@ -317,4 +318,86 @@ export async function softDeleteCustomerInDb(params: {
   });
 
   return existing;
+}
+
+export async function createManualCustomerInDb(params: {
+  fullName: string;
+  phone: string;
+  email: string | null;
+  line1: string;
+  locality: string;
+  city: string;
+  state: string;
+  pinCode: string;
+  reason: string;
+  adminId: string | null;
+}) {
+  const supabase = createSupabaseAdminClient();
+  const cleanPhone = params.phone.trim();
+  const normalizedPhone = cleanPhone.startsWith("+")
+    ? cleanPhone
+    : cleanPhone.replace(/\D/g, "").length === 10
+      ? `+91${cleanPhone.replace(/\D/g, "")}`
+      : cleanPhone;
+
+  const cleanEmail = params.email?.trim().toLowerCase() || null;
+
+  const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
+    ...(cleanEmail ? { email: cleanEmail, email_confirm: true } : {}),
+    ...(normalizedPhone ? { phone: normalizedPhone, phone_confirm: true } : {}),
+    user_metadata: { full_name: params.fullName.trim() },
+  });
+
+  if (authErr || !authData.user) {
+    throw new Error(authErr?.message ?? "Failed to create customer auth account");
+  }
+
+  const userId = authData.user.id;
+
+  const { data: customer, error: custErr } = await supabase
+    .from("customers")
+    .upsert(
+      {
+        id: userId,
+        full_name: params.fullName.trim(),
+        email: cleanEmail,
+        phone: normalizedPhone,
+        status: "active",
+      },
+      { onConflict: "id" },
+    )
+    .select("id, full_name, email, phone, status")
+    .single();
+
+  if (custErr || !customer) {
+    throw new Error(custErr?.message ?? "Failed to save customer record");
+  }
+
+  if (params.line1.trim() && params.pinCode.trim()) {
+    await supabase.from("addresses").insert({
+      customer_id: userId,
+      label: "Home",
+      recipient_name: params.fullName.trim(),
+      phone: normalizedPhone,
+      line1: params.line1.trim(),
+      locality: params.locality.trim() || params.city.trim(),
+      city: params.city.trim() || "Bangalore",
+      state: params.state.trim() || "Karnataka",
+      pin_code: params.pinCode.trim(),
+      is_default: true,
+    });
+  }
+
+  await supabase.from("audit_logs").insert({
+    actor_id: params.adminId,
+    actor_role: "admin",
+    action: "customer.create_manual",
+    entity_type: "customer",
+    entity_id: userId,
+    reason: params.reason,
+    before_state: null,
+    after_state: customer,
+  });
+
+  return customer;
 }

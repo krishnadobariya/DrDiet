@@ -13,19 +13,40 @@ interface PaymentsViewProps {
   initialMethods?: PaymentMethodItem[];
 }
 
+import { downloadInvoicePdf } from "@/lib/invoicePdf";
+
 function formatRupees(paise: number): string {
   return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 }
 
 function downloadReceipt(title: string, amount: string, date: string) {
-  const content = `DR DIET - PAYMENT RECEIPT\n\nItem: ${title}\nAmount: ${amount}\nDate: ${date}\nStatus: Paid\n`;
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `drdiet-receipt-${title.toLowerCase().replace(/\s+/g, "-")}.txt`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const safeId = title.replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toUpperCase() || "RECEIPT";
+  const normalizedAmount = amount.replace(/₹/g, "Rs. ");
+  downloadInvoicePdf(
+    {
+      invoiceNumber: `#${safeId}`,
+      issueDate: date,
+      statusLabel: "PAID",
+      planName: title,
+      durationLabel: "Subscription",
+      startDate: date,
+      paymentMethod: "Online Payment",
+      items: [
+        {
+          description: title,
+          subDescription: `Billing date: ${date}`,
+          quantityLabel: "-",
+          unitRateLabel: normalizedAmount,
+          amountLabel: normalizedAmount,
+        },
+      ],
+      subtotalLabel: normalizedAmount,
+      deliveryFeeLabel: "Rs. 0",
+      taxLabel: "Rs. 0",
+      totalPaidLabel: normalizedAmount,
+    },
+    `drdiet-invoice-${title.toLowerCase().replace(/\s+/g, "-")}.pdf`
+  );
 }
 
 export function PaymentsView({

@@ -39,8 +39,11 @@ async function getOptionalAdminUserId(): Promise<string | null> {
   }
 }
 
-export async function handleGetPayments() {
-  return getPaymentsPageData();
+export async function handleGetPayments(rawOutletId?: string | null) {
+  const parsedOutlet =
+    rawOutletId && rawOutletId !== "all" ? uuidLikeSchema.safeParse(rawOutletId) : null;
+  const outletId = parsedOutlet?.success ? parsedOutlet.data : null;
+  return getPaymentsPageData(outletId);
 }
 
 export async function handlePaymentsAction(body: unknown) {

@@ -3,9 +3,10 @@ import { handleGetPayments, handlePaymentsAction } from "@/controllers/payments.
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const data = await handleGetPayments();
+    const outletId = request.nextUrl.searchParams.get("outletId");
+    const data = await handleGetPayments(outletId);
     return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to load payments";

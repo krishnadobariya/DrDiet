@@ -3,6 +3,46 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { formatPaiseInr } from "@/lib/money";
+import { downloadInvoicePdf, formatInrForPdf } from "@/lib/invoicePdf";
+
+interface CashfreeCheckoutInstance {
+  checkout: (options: {
+    paymentSessionId: string;
+    redirectTarget?: "_self" | "_blank" | "_modal";
+  }) => Promise<{ error?: { message?: string }; redirect?: boolean }>;
+}
+
+declare global {
+  interface Window {
+    Cashfree?: (options: { mode: "sandbox" | "production" }) => CashfreeCheckoutInstance;
+  }
+}
+
+async function loadCashfreeSdk(mode: "sandbox" | "production"): Promise<CashfreeCheckoutInstance | null> {
+  if (typeof window === "undefined") return null;
+  if (!window.Cashfree) {
+    await new Promise<void>((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>('script[data-cashfree-sdk="v3"]');
+      if (existing) {
+        if (window.Cashfree) {
+          resolve();
+          return;
+        }
+        existing.addEventListener("load", () => resolve(), { once: true });
+        existing.addEventListener("error", () => reject(new Error("Failed to load Cashfree SDK")), { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+      script.async = true;
+      script.dataset.cashfreeSdk = "v3";
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Failed to load Cashfree SDK"));
+      document.head.appendChild(script);
+    });
+  }
+  return window.Cashfree ? window.Cashfree({ mode }) : null;
+}
 import { BlockedState, ErrorState } from "@/components/StateBlocks";
 import { StateBottomSheet } from "@/components/StateBottomSheet";
 
@@ -103,6 +143,10 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
     finalPayablePaise: number;
     totalMeals: number;
     bandName: string;
+    provider?: "mock" | "razorpay" | "cashfree";
+    paymentSessionId?: string | null;
+    cashfreeEnv?: "sandbox" | "production" | null;
+    demoMode?: boolean;
   } | null>(null);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
   const [activatedSubId, setActivatedSubId] = useState<string | null>(null);
@@ -270,10 +314,71 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
       setPendingAttempt(json.data);
       setCheckoutStage("processing");
       setFailedOutcome(null);
+
+      if (json.data?.provider === "cashfree" && json.data?.paymentSessionId) {
+        await launchCashfreeCheckout({
+          paymentAttemptId: json.data.paymentAttemptId,
+          paymentSessionId: json.data.paymentSessionId,
+          cashfreeEnv: json.data.cashfreeEnv,
+        });
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function verifyCashfreeAttempt(attemptId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/checkout/${attemptId}/verify`, { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error?.message ?? "Could not verify payment status.");
+        return;
+      }
+
+      if (json.data.activated) {
+        setActivatedSubId(json.data.subscriptionId);
+        setResultMsg("Payment verified! Your subscription is now active.");
+        setCheckoutStage("confirmed");
+      } else {
+        setActivatedSubId(null);
+        setResultMsg("Payment is not completed yet. If you completed payment, click Verify Payment Status.");
+      }
+    } catch {
+      setError("Network error while verifying payment.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function launchCashfreeCheckout(params: {
+    paymentAttemptId: string;
+    paymentSessionId: string;
+    cashfreeEnv?: "sandbox" | "production" | null;
+  }) {
+    try {
+      const cashfree = await loadCashfreeSdk(
+        params.cashfreeEnv === "production" ? "production" : "sandbox"
+      );
+      if (!cashfree) {
+        setError("Failed to load Cashfree Checkout SDK.");
+        return;
+      }
+      const result = await cashfree.checkout({
+        paymentSessionId: params.paymentSessionId,
+        redirectTarget: "_modal",
+      });
+      if (result?.error) {
+        setError(result.error.message ?? "Payment was cancelled or failed.");
+        return;
+      }
+      await verifyCashfreeAttempt(params.paymentAttemptId);
+    } catch {
+      setError("Unable to open Cashfree Checkout. Please try again.");
     }
   }
 
@@ -326,24 +431,45 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
 
   function handleDownloadInvoice() {
     const orderId = activatedSubId ? `#${activatedSubId.slice(0, 8).toUpperCase()}` : "#DRDIET";
-    const lines = [
-      "DR. DIET — SUBSCRIPTION INVOICE",
-      "================================",
-      `Order ID: ${orderId}`,
-      `Plan: ${isTrial ? "Trial Meal" : `Balanced Meal (${durationLabelFromDays(deliveryDaysCount)})`}`,
-      `Meals: ${pendingAttempt?.totalMeals ?? totalMeals} meals`,
-      `Start Date: ${formatDisplayDate(defaultStartDate)}`,
-      `Payment Method: ${selectedMethodLabel}`,
-      `Amount Paid: ${formatInrClean(displayToPayPaise)}`,
-      "Status: Confirmed",
-    ].join("\n");
-    const blob = new Blob([lines], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `drdiet-invoice-${orderId.replace("#", "")}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const resolvedMeals = pendingAttempt?.totalMeals ?? totalMeals;
+    const planLabel = isTrial ? "Trial Meal" : "Balanced Meal";
+    const duration = isTrial ? "1 Day Trial" : durationLabelFromDays(deliveryDaysCount);
+    const activeAddr = addressList.find((a) => a.id === addressId);
+    const issueDate = new Date().toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+
+    downloadInvoicePdf(
+      {
+        invoiceNumber: orderId,
+        issueDate,
+        statusLabel: "PAID",
+        planName: planLabel,
+        durationLabel: duration,
+        startDate: formatDisplayDate(defaultStartDate),
+        paymentMethod: selectedMethodLabel,
+        deliveryAddress: activeAddr ? `${activeAddr.label} - ${activeAddr.line1}, ${activeAddr.pinCode}` : undefined,
+        items: [
+          {
+            description: `${planLabel} Subscription (${duration})`,
+            subDescription: `${isTrial ? 1 : mealsPerDay} meal/day, Mon-Fri, starts ${formatDisplayDate(defaultStartDate)}`,
+            quantityLabel: `${resolvedMeals} meals`,
+            unitRateLabel: formatInrForPdf(ratePaise),
+            amountLabel: formatInrForPdf(estimatedSubTotalPaise),
+          },
+        ],
+        subtotalLabel: formatInrForPdf(estimatedSubTotalPaise),
+        couponCode: appliedCoupon || undefined,
+        couponDiscountLabel: activeCouponDiscountPaise > 0 ? formatInrForPdf(activeCouponDiscountPaise) : undefined,
+        walletRedeemedLabel: walletAppliedPaise > 0 ? formatInrForPdf(walletAppliedPaise) : undefined,
+        deliveryFeeLabel: "Rs. 0",
+        taxLabel: "Rs. 0",
+        totalPaidLabel: formatInrForPdf(displayToPayPaise),
+      },
+      `drdiet-invoice-${orderId.replace("#", "")}.pdf`
+    );
   }
 
   // SCREEN 02: Checkout / 02 Processing (Figma 1696:156780)
@@ -375,8 +501,52 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
             </p>
           ) : null}
 
-          {/* DEMO Payment Simulator */}
-          <section className="mt-8 w-full space-y-3 rounded-[16px] border border-amber-300 bg-[var(--status-warn-bg)] p-5 text-left">
+          {pendingAttempt.demoMode === false ? (
+            <section className="mt-8 w-full space-y-3 rounded-[16px] border border-[#dce3d9] bg-white p-5 text-left">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[#414c3c]">
+                  Cashfree Checkout
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutStage("payment")}
+                  className="cursor-pointer text-xs font-medium text-[#414c3c] underline"
+                >
+                  Back to Payment
+                </button>
+              </div>
+              <p className="text-xs text-[#7b7b7b]">
+                Complete payment in the Cashfree window, then verify your status below if it doesn&apos;t update automatically.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {pendingAttempt.paymentSessionId ? (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() =>
+                      void launchCashfreeCheckout({
+                        paymentAttemptId: pendingAttempt.paymentAttemptId,
+                        paymentSessionId: pendingAttempt.paymentSessionId as string,
+                        cashfreeEnv: pendingAttempt.cashfreeEnv,
+                      })
+                    }
+                    className="cursor-pointer rounded-lg bg-[#414c3c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                  >
+                    Open Cashfree Checkout
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void verifyCashfreeAttempt(pendingAttempt.paymentAttemptId)}
+                  className="cursor-pointer rounded-lg border border-[#414c3c] px-4 py-2 text-xs font-semibold text-[#414c3c] disabled:opacity-60"
+                >
+                  Verify Payment Status
+                </button>
+              </div>
+            </section>
+          ) : (
+            <section className="mt-8 w-full space-y-3 rounded-[16px] border border-amber-300 bg-[var(--status-warn-bg)] p-5 text-left">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[var(--status-warn-text)]">
                 DEMO Payment Simulator
@@ -432,6 +602,7 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
               </button>
             </div>
           </section>
+          )}
         </div>
         <StateBottomSheet
         open={couponSheet === "expired"}

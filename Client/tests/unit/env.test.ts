@@ -37,4 +37,19 @@ describe("env production safety guard", () => {
 
     expect(() => getServerEnv()).toThrow(/DELIVERY_PROVIDER=mock/);
   });
+
+  it("throws if PAYMENT_PROVIDER=cashfree without Cashfree keys", () => {
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: "development",
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+      SUPABASE_SECRET_KEY: "sb_secret_test",
+      PAYMENT_PROVIDER: "cashfree",
+      DELIVERY_PROVIDER: "mock",
+    };
+
+    expect(() => getServerEnv()).toThrow(/CASHFREE_APP_ID/);
+  });
 });

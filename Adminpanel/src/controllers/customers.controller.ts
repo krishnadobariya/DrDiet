@@ -2,7 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { uuidLikeSchema } from "@/lib/validation";
-import { softDeleteCustomerInDb, updateCustomerStatusInDb } from "@/models/customers.model";
+import {
+  createManualCustomerInDb,
+  softDeleteCustomerInDb,
+  updateCustomerStatusInDb,
+} from "@/models/customers.model";
 import { getCustomersList } from "@/services/customers.service";
 
 const outletQuerySchema = z.object({
@@ -12,6 +16,29 @@ const outletQuerySchema = z.object({
 const statusUpdateSchema = z.object({
   customerId: uuidLikeSchema,
   action: z.enum(["suspend", "reactivate", "inactive", "delete"]),
+  reason: z.string().trim().min(1, "A reason is required for the audit log").max(500),
+});
+
+const createCustomerSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name is required").max(120),
+  phone: z.string().trim().min(10, "Enter a valid phone number").max(20),
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid email address")
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+  line1: z.string().trim().max(240).default(""),
+  locality: z.string().trim().max(120).default(""),
+  city: z.string().trim().max(80).default("Bangalore"),
+  state: z.string().trim().max(80).default("Karnataka"),
+  pinCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "PIN code must be 6 digits")
+    .optional()
+    .or(z.literal("")),
   reason: z.string().trim().min(1, "A reason is required for the audit log").max(500),
 });
 
@@ -55,6 +82,26 @@ export async function handleCustomerStatusUpdate(body: unknown) {
   return updateCustomerStatusInDb({
     customerId: parsed.data.customerId,
     status: nextStatus,
+    reason: parsed.data.reason,
+    adminId,
+  });
+}
+
+export async function handleCreateManualCustomer(body: unknown) {
+  const parsed = createCustomerSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "Invalid customer payload");
+  }
+  const adminId = await getOptionalAdminUserId();
+  return createManualCustomerInDb({
+    fullName: parsed.data.fullName,
+    phone: parsed.data.phone,
+    email: parsed.data.email || null,
+    line1: parsed.data.line1,
+    locality: parsed.data.locality,
+    city: parsed.data.city,
+    state: parsed.data.state,
+    pinCode: parsed.data.pinCode ?? "",
     reason: parsed.data.reason,
     adminId,
   });

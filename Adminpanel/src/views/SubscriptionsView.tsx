@@ -376,6 +376,7 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
                 <th className="pb-2.5 font-medium">Meals used</th>
                 <th className="pb-2.5 font-medium">Ends</th>
                 <th className="pb-2.5 font-medium">Status</th>
+                <th className="pb-2.5 font-medium">Outlet</th>
                 <th className="pb-2.5 font-medium">Auto-renew</th>
                 <th className="pb-2.5 text-right font-medium">Paid (incl. GST)</th>
               </tr>
@@ -435,6 +436,7 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
                           {sub.status}
                         </span>
                       </td>
+                      <td className="py-3 pr-2 text-[#5a6554]">{sub.outletName}</td>
                       <td className="py-3 pr-2 text-[#1a1818]">{sub.autoRenew ? "On" : "Off"}</td>
                       <td className="py-3 text-right font-medium text-[#1a1818] tabular-nums">
                         {formatInr(sub.paidPaise)}
@@ -524,6 +526,10 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-[#8d887e]">Dates</dt>
                     <dd className="font-medium text-[#1a1818]">{selected.dateRange}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[#8d887e]">Outlet</dt>
+                    <dd className="font-medium text-[#1a1818]">{selected.outletName}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-[#8d887e]">Delivery</dt>

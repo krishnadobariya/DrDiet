@@ -395,6 +395,7 @@ export function OrdersView({ initialData }: OrdersViewProps) {
                   <tr className="border-b border-[#ebe0c9] text-[10.5px] font-medium text-[#8d887e]">
                     <th className="pb-2 font-medium">Order</th>
                     <th className="pb-2 font-medium">Customer</th>
+                    <th className="pb-2 font-medium">Outlet</th>
                     <th className="pb-2 font-medium">Meal</th>
                     <th className="pb-2 font-medium">Notes</th>
                     <th className="pb-2 font-medium">Status</th>
@@ -411,8 +412,9 @@ export function OrdersView({ initialData }: OrdersViewProps) {
                         <p className="text-[12px] font-medium text-[#1a1818]">
                           {order.customerName}
                         </p>
-                        <p className="text-[10.5px] text-[#8d887e]">{order.outlet}</p>
+                        <p className="text-[10.5px] text-[#8d887e]">{order.customerPhone}</p>
                       </td>
+                      <td className="py-2 text-[11.5px] text-[#5a6554]">{order.outlet}</td>
                       <td className="py-2">
                         <p className="text-[12px] font-medium text-[#1a1818]">{order.mealName}</p>
                         <p className="text-[10.5px] text-[#8d887e]">{order.slot}</p>

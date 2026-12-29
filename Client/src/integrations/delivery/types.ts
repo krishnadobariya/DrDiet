@@ -6,13 +6,13 @@ export interface DeliveryBookingInput {
 }
 
 export interface DeliveryBookingResult {
-  provider: "mock_pidge" | "pidge" | "manual";
+  provider: "mock_pidge" | "pidge" | "manual" | "uengage";
   providerBookingId: string;
   status: "pending" | "confirmed" | "failed";
 }
 
 export interface DeliveryProvider {
-  readonly providerName: "mock_pidge" | "pidge";
+  readonly providerName: "mock_pidge" | "pidge" | "uengage";
   createBooking(input: DeliveryBookingInput): Promise<DeliveryBookingResult>;
   reconcileBooking(idempotencyKey: string): Promise<DeliveryBookingResult | null>;
   verifyWebhookSignature(rawBody: string, signature: string): boolean;

@@ -56,14 +56,28 @@ export const CheckoutController = {
     }
   },
 
-  async handlePaymentWebhook(rawBody: string, signature: string) {
+  async handlePaymentWebhook(params: {
+    rawBody: string;
+    mockSignature: string;
+    cashfreeSignature: string;
+    cashfreeTimestamp: string;
+  }) {
     try {
+      if (params.cashfreeSignature) {
+        const result = await CheckoutService.handleCashfreeWebhook({
+          rawBody: params.rawBody,
+          signature: params.cashfreeSignature,
+          timestamp: params.cashfreeTimestamp,
+        });
+        return { status: 200, body: { ok: true, data: result } };
+      }
+
       const adapter = new MockPaymentAdapter();
-      if (!adapter.verifyWebhookSignature(rawBody, signature)) {
+      if (!adapter.verifyWebhookSignature(params.rawBody, params.mockSignature)) {
         throw new AppError("UNAUTHORIZED", "Invalid webhook signature.");
       }
 
-      const parsedJson = JSON.parse(rawBody) as unknown;
+      const parsedJson = JSON.parse(params.rawBody) as unknown;
       const parsed = webhookSchema.safeParse(parsedJson);
       if (!parsed.success) {
         throw new AppError("VALIDATION_ERROR", "Invalid webhook payload.");
@@ -80,7 +94,23 @@ export const CheckoutController = {
 
       return { status: 200, body: { ok: true, data: result } };
     } catch (error) {
-      logger.warn("Simulate payment failed", {
+      logger.warn("Payment webhook failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return toErrorResponse(error);
+    }
+  },
+
+  async verifyPayment(attemptId: string) {
+    try {
+      const user = await requireAuthenticatedUser();
+      const result = await CheckoutService.verifyGatewayPayment({
+        customerId: user.id,
+        paymentAttemptId: attemptId,
+      });
+      return { status: 200, body: { ok: true, data: result } };
+    } catch (error) {
+      logger.warn("Payment verification failed", {
         error: error instanceof Error ? error.message : "unknown",
       });
       return toErrorResponse(error);

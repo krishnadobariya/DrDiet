@@ -1,21 +1,23 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export async function fetchPaymentsPageRaw() {
+export async function fetchPaymentsPageRaw(outletId: string | null = null) {
   const supabase = createSupabaseAdminClient();
 
-  const [attemptsRes, paymentsRes, walletTxRes, walletsRes, customersRes, reversalsRes] =
+  const [attemptsRes, paymentsRes, walletTxRes, walletsRes, customersRes, reversalsRes, outletsRes] =
     await Promise.all([
       supabase
         .from("payment_attempts")
         .select(
-          "id, checkout_id, customer_id, provider, provider_order_id, provider_payment_id, amount_paise, status, reconciliation_status, created_at, customers ( id, full_name )",
+          "id, checkout_id, customer_id, provider, provider_order_id, provider_payment_id, amount_paise, status, reconciliation_status, created_at, customers ( id, full_name ), checkouts ( config_snapshot )",
         )
         .order("created_at", { ascending: false })
         .limit(100),
       supabase
         .from("payments")
-        .select("id, payment_attempt_id, subscription_id, customer_id, amount_paise, receipt_number, paid_at")
+        .select(
+          "id, payment_attempt_id, subscription_id, customer_id, amount_paise, receipt_number, paid_at, subscriptions ( outlet_id, outlets ( name ) )",
+        )
         .order("paid_at", { ascending: false })
         .limit(200),
       supabase
@@ -34,6 +36,7 @@ export async function fetchPaymentsPageRaw() {
         .from("payment_reversals")
         .select("id, payment_id, amount_paise, reason, status, created_at")
         .order("created_at", { ascending: false }),
+      supabase.from("outlets").select("id, name"),
     ]);
 
   if (attemptsRes.error) throw new Error(attemptsRes.error.message);
@@ -42,30 +45,63 @@ export async function fetchPaymentsPageRaw() {
   if (walletsRes.error) throw new Error(walletsRes.error.message);
   if (customersRes.error) throw new Error(customersRes.error.message);
   if (reversalsRes.error) throw new Error(reversalsRes.error.message);
+  if (outletsRes.error) throw new Error(outletsRes.error.message);
+
+  const outletNameById = new Map(
+    ((outletsRes.data ?? []) as Array<{ id: string; name: string }>).map((o) => [o.id, o.name]),
+  );
+
+  const allPayments = (paymentsRes.data ?? []) as unknown as Array<{
+    id: string;
+    payment_attempt_id: string;
+    subscription_id: string;
+    customer_id: string;
+    amount_paise: number;
+    receipt_number: string;
+    paid_at: string;
+    subscriptions: { outlet_id: string; outlets: { name: string } | null } | null;
+  }>;
+
+  const paymentByAttemptId = new Map(allPayments.map((p) => [p.payment_attempt_id, p]));
+
+  const allAttempts = ((attemptsRes.data ?? []) as unknown as Array<{
+    id: string;
+    checkout_id: string;
+    customer_id: string;
+    provider: string;
+    provider_order_id: string | null;
+    provider_payment_id: string | null;
+    amount_paise: number;
+    status: string;
+    reconciliation_status: string;
+    created_at: string;
+    customers: { id: string; full_name: string } | null;
+    checkouts: { config_snapshot: { outletId?: string } | null } | null;
+  }>).map((a) => {
+    const linkedPayment = paymentByAttemptId.get(a.id);
+    const resolvedOutletId =
+      linkedPayment?.subscriptions?.outlet_id ?? a.checkouts?.config_snapshot?.outletId ?? null;
+    const resolvedOutletName =
+      linkedPayment?.subscriptions?.outlets?.name ??
+      (resolvedOutletId ? outletNameById.get(resolvedOutletId) ?? "—" : "—");
+    return {
+      ...a,
+      outlet_id: resolvedOutletId,
+      outlet_name: resolvedOutletName,
+    };
+  });
+
+  const attempts = outletId
+    ? allAttempts.filter((a) => a.outlet_id === outletId)
+    : allAttempts;
+
+  const payments = outletId
+    ? allPayments.filter((p) => p.subscriptions?.outlet_id === outletId)
+    : allPayments;
 
   return {
-    attempts: (attemptsRes.data ?? []) as unknown as Array<{
-      id: string;
-      checkout_id: string;
-      customer_id: string;
-      provider: string;
-      provider_order_id: string | null;
-      provider_payment_id: string | null;
-      amount_paise: number;
-      status: string;
-      reconciliation_status: string;
-      created_at: string;
-      customers: { id: string; full_name: string } | null;
-    }>,
-    payments: (paymentsRes.data ?? []) as Array<{
-      id: string;
-      payment_attempt_id: string;
-      subscription_id: string;
-      customer_id: string;
-      amount_paise: number;
-      receipt_number: string;
-      paid_at: string;
-    }>,
+    attempts,
+    payments,
     walletTx: (walletTxRes.data ?? []) as unknown as Array<{
       id: string;
       wallet_id: string;

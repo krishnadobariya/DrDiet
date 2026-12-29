@@ -54,6 +54,7 @@ export interface PricingBandRecord {
 export interface CouponRecord {
   id: string;
   code: string;
+  outletId?: string | null;
   discountType: "fixed" | "percentage";
   discountValue: number;
   minOrderPaise: number;
@@ -162,6 +163,7 @@ export const PricingModel = {
     return {
       id: data.id as string,
       code: data.code as string,
+      outletId: (data.outlet_id as string | null) ?? null,
       discountType: data.discount_type as "fixed" | "percentage",
       discountValue: data.discount_value as number,
       minOrderPaise: data.min_order_paise as number,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  handleCreateManualCustomer,
   handleCustomerStatusUpdate,
   handleListCustomers,
 } from "@/controllers/customers.controller";
@@ -14,6 +15,17 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to load customers";
     return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json()) as unknown;
+    const customer = await handleCreateManualCustomer(body);
+    return NextResponse.json({ ok: true, customer }, { status: 201 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to create customer";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }
 

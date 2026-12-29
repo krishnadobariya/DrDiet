@@ -9,7 +9,12 @@ import {
   saveNotificationTemplatesInDb,
   updateOutletInDb,
 } from "@/models/settings.model";
-import { createStaffUserInDb, toggleStaffUserActiveInDb } from "@/models/roles.model";
+import {
+  createRoleInDb,
+  createStaffUserInDb,
+  toggleStaffUserActiveInDb,
+  updateRolePermissionsInDb,
+} from "@/models/roles.model";
 import { getOutletsPageData, getSettingsPageData } from "@/services/settings.service";
 
 const settingsActionSchema = z.discriminatedUnion("action", [
@@ -44,6 +49,31 @@ const settingsActionSchema = z.discriminatedUnion("action", [
     action: z.literal("toggle_staff_user"),
     staffUserId: uuidLikeSchema,
     isActive: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("create_role"),
+    code: z
+      .string()
+      .trim()
+      .min(2, "Role code must be at least 2 characters")
+      .max(40)
+      .regex(/^[a-z0-9_]+$/i, "Role code can only contain letters, numbers, and underscores"),
+    name: z.string().trim().min(2, "Role name is required").max(80),
+    description: z.string().trim().max(240).default(""),
+    allowedHrefs: z.array(z.string().min(1)).min(1, "Select at least one section"),
+    canSwitchOutlet: z.boolean().default(false),
+    defaultHref: z.string().min(1).default("/"),
+    defaultLabel: z.string().min(1).default("Overview"),
+  }),
+  z.object({
+    action: z.literal("update_role_permissions"),
+    roleCode: z.string().trim().min(1),
+    name: z.string().trim().min(2, "Role name is required").max(80),
+    description: z.string().trim().max(240).default(""),
+    allowedHrefs: z.array(z.string().min(1)).min(1, "Select at least one section"),
+    canSwitchOutlet: z.boolean().default(false),
+    defaultHref: z.string().min(1).default("/"),
+    defaultLabel: z.string().min(1).default("Overview"),
   }),
 ]);
 
@@ -124,6 +154,30 @@ export async function handleSettingsAction(body: unknown) {
       adminId,
     });
     return { updated: true };
+  }
+  if (parsed.data.action === "create_role") {
+    return createRoleInDb({
+      code: parsed.data.code,
+      name: parsed.data.name,
+      description: parsed.data.description,
+      allowedHrefs: parsed.data.allowedHrefs,
+      canSwitchOutlet: parsed.data.canSwitchOutlet,
+      defaultHref: parsed.data.defaultHref,
+      defaultLabel: parsed.data.defaultLabel,
+      adminId,
+    });
+  }
+  if (parsed.data.action === "update_role_permissions") {
+    return updateRolePermissionsInDb({
+      roleCode: parsed.data.roleCode,
+      name: parsed.data.name,
+      description: parsed.data.description,
+      allowedHrefs: parsed.data.allowedHrefs,
+      canSwitchOutlet: parsed.data.canSwitchOutlet,
+      defaultHref: parsed.data.defaultHref,
+      defaultLabel: parsed.data.defaultLabel,
+      adminId,
+    });
   }
   await saveNotificationTemplatesInDb({
     templates: parsed.data.templates,

@@ -9,8 +9,15 @@ const publicEnvSchema = z.object({
 const serverEnvSchema = publicEnvSchema.extend({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   SUPABASE_SECRET_KEY: z.string().min(1),
-  PAYMENT_PROVIDER: z.enum(["mock", "razorpay"]).default("mock"),
-  DELIVERY_PROVIDER: z.enum(["mock", "pidge"]).default("mock"),
+  PAYMENT_PROVIDER: z.enum(["mock", "razorpay", "cashfree"]).default("mock"),
+  CASHFREE_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+  CASHFREE_APP_ID: z.string().optional(),
+  CASHFREE_SECRET_KEY: z.string().optional(),
+  CASHFREE_API_VERSION: z.string().default("2023-08-01"),
+  DELIVERY_PROVIDER: z.enum(["mock", "pidge", "uengage"]).default("mock"),
+  UENGAGE_BASE_URL: z.string().url().default("https://riderapi-staging.uengage.in"),
+  UENGAGE_ACCESS_TOKEN: z.string().optional(),
+  UENGAGE_STORE_ID: z.string().optional(),
   POS_PROVIDER: z.enum(["mock", "petpooja", "disabled"]).default("mock"),
   NOTIFICATION_PROVIDER: z.enum(["in_app", "mock"]).default("in_app"),
   ENABLE_CONSOLIDATED_DELIVERY_BOOKING: z
@@ -47,13 +54,28 @@ export function getServerEnv(): ServerEnv {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
     PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
+    CASHFREE_ENV: process.env.CASHFREE_ENV,
+    CASHFREE_APP_ID: process.env.CASHFREE_APP_ID,
+    CASHFREE_SECRET_KEY: process.env.CASHFREE_SECRET_KEY,
+    CASHFREE_API_VERSION: process.env.CASHFREE_API_VERSION,
     DELIVERY_PROVIDER: process.env.DELIVERY_PROVIDER,
+    UENGAGE_BASE_URL: process.env.UENGAGE_BASE_URL,
+    UENGAGE_ACCESS_TOKEN: process.env.UENGAGE_ACCESS_TOKEN,
+    UENGAGE_STORE_ID: process.env.UENGAGE_STORE_ID,
     POS_PROVIDER: process.env.POS_PROVIDER,
     NOTIFICATION_PROVIDER: process.env.NOTIFICATION_PROVIDER,
     ENABLE_CONSOLIDATED_DELIVERY_BOOKING: process.env.ENABLE_CONSOLIDATED_DELIVERY_BOOKING,
     MOCK_WEBHOOK_SECRET: process.env.MOCK_WEBHOOK_SECRET,
     CRON_SECRET: process.env.CRON_SECRET,
   });
+
+  if (env.PAYMENT_PROVIDER === "cashfree") {
+    if (!env.CASHFREE_APP_ID || !env.CASHFREE_SECRET_KEY) {
+      throw new Error(
+        "FATAL: CASHFREE_APP_ID and CASHFREE_SECRET_KEY are required when PAYMENT_PROVIDER=cashfree."
+      );
+    }
+  }
 
   if (env.NODE_ENV === "production") {
     if (env.PAYMENT_PROVIDER === "mock") {

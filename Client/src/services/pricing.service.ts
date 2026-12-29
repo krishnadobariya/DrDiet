@@ -177,6 +177,12 @@ export const PricingService = {
       if (!coupon) {
         throw new AppError("VALIDATION_ERROR", `Coupon "${input.couponCode}" is invalid.`);
       }
+      if (coupon.outletId && coupon.outletId !== zone.outletId) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          `Coupon ${coupon.code} is not valid for ${zone.outletName}.`
+        );
+      }
       const customerUsage = customerId
         ? await PricingModel.countCustomerCouponUsage(coupon.id, customerId)
         : 0;

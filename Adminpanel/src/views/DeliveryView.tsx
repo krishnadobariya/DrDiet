@@ -382,9 +382,6 @@ export function DeliveryView({ initialData }: DeliveryViewProps) {
           <section className="rounded-[18px] border border-[#ebe0c9] bg-white px-5 py-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[14px] font-semibold text-[#1a1818]">Delivery partner: Pidge</h2>
-              <span className="rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#b45309]">
-                DEMO
-              </span>
             </div>
             <p className="mt-1.5 text-[11.5px] text-[#5a6554]">
               Booking, live tracking and consolidated parcels use the mock Pidge adapter until

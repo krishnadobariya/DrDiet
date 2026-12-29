@@ -9,6 +9,8 @@ export type DiscountUiType = "Fixed amount" | "Percentage";
 export interface CouponItemDto {
   id: string;
   code: string;
+  outletId: string | null;
+  outletName: string;
   discountType: DiscountUiType;
   valueNum: number; // paise if Fixed amount, percent integer if Percentage
   minOrderPaise: number;
@@ -38,8 +40,8 @@ function computeStatus(row: RawCouponRow): CouponUiStatus {
   return "Active";
 }
 
-export async function getCouponsList(): Promise<CouponItemDto[]> {
-  const rows = await listCouponsRaw();
+export async function getCouponsList(outletId: string | null = null): Promise<CouponItemDto[]> {
+  const rows = await listCouponsRaw(outletId);
   return rows.map((row) => {
     const validFromDate = row.valid_from.slice(0, 10);
     const validToDate = row.valid_to ? row.valid_to.slice(0, 10) : "";
@@ -61,6 +63,8 @@ export async function getCouponsList(): Promise<CouponItemDto[]> {
     return {
       id: row.id,
       code: row.code,
+      outletId: row.outlet_id,
+      outletName: row.outlets?.name ?? "All outlets",
       discountType,
       valueNum: row.discount_value,
       minOrderPaise: row.min_order_paise,

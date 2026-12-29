@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { PaymentProviderName } from "@/integrations/payment/types";
 
 export const createCheckoutSchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(100),
@@ -84,7 +85,7 @@ export const CheckoutModel = {
     couponId: string | null;
     walletRedeemedPaise: number;
     finalPayablePaise: number;
-    provider: "mock" | "razorpay";
+    provider: PaymentProviderName;
     providerOrderId: string;
   }) {
     const admin = createSupabaseAdminClient();
@@ -137,13 +138,39 @@ export const CheckoutModel = {
     };
   },
 
+  async getCustomerContact(customerId: string) {
+    const admin = createSupabaseAdminClient();
+    const { data } = await admin
+      .from("customers")
+      .select("id, full_name, email, phone")
+      .eq("id", customerId)
+      .maybeSingle();
+
+    return {
+      id: customerId,
+      name: (data?.full_name as string | null) ?? null,
+      email: (data?.email as string | null) ?? null,
+      phone: (data?.phone as string | null) ?? "",
+    };
+  },
+
   async getPaymentAttemptForCustomer(attemptId: string, customerId: string) {
     const admin = createSupabaseAdminClient();
     const { data } = await admin
       .from("payment_attempts")
-      .select("id, checkout_id, customer_id, amount_paise, status, provider_order_id, provider_payment_id")
+      .select("id, checkout_id, customer_id, provider, amount_paise, status, provider_order_id, provider_payment_id")
       .eq("id", attemptId)
       .eq("customer_id", customerId)
+      .maybeSingle();
+    return data;
+  },
+
+  async findPaymentAttemptByProviderOrderId(providerOrderId: string) {
+    const admin = createSupabaseAdminClient();
+    const { data } = await admin
+      .from("payment_attempts")
+      .select("id, checkout_id, customer_id, provider, amount_paise, status, provider_order_id")
+      .eq("provider_order_id", providerOrderId)
       .maybeSingle();
     return data;
   },

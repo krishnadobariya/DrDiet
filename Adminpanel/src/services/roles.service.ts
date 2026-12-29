@@ -152,7 +152,15 @@ export async function getDynamicRolesAndStaff(): Promise<{
     raw.rolePermissionsSetting.access !== null
       ? raw.rolePermissionsSetting.access
       : {}
-  ) as Record<string, { allowedHrefs?: string[]; canSwitchOutlet?: boolean }>;
+  ) as Record<
+    string,
+    {
+      allowedHrefs?: string[];
+      canSwitchOutlet?: boolean;
+      defaultHref?: string;
+      defaultLabel?: string;
+    }
+  >;
 
   const activeStaff = raw.staffUsers.filter((s) => s.is_active);
 
@@ -184,8 +192,8 @@ export async function getDynamicRolesAndStaff(): Promise<{
         assignedOutletName: assignedOutletId
           ? (outletNameMap.get(assignedOutletId) ?? "Assigned Outlet")
           : null,
-        defaultHref: defaults.defaultHref,
-        defaultLabel: defaults.defaultLabel,
+        defaultHref: custom?.defaultHref ?? defaults.defaultHref,
+        defaultLabel: custom?.defaultLabel ?? defaults.defaultLabel,
         allowedHrefs:
           Array.isArray(custom?.allowedHrefs) && custom.allowedHrefs.length > 0
             ? custom.allowedHrefs

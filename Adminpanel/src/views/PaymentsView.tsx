@@ -5,6 +5,7 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { showAdminToast } from "@/components/AdminToast";
 import { AdminEmptyState } from "@/components/AdminEmptyState";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useAdminShell } from "@/components/AdminOutletContext";
 import type { PaymentsPageDataDto } from "@/services/payments.service";
 
 type MainTab = "Transactions" | "Wallet ledger" | "Reconciliation";
@@ -20,6 +21,7 @@ interface PaymentsViewProps {
 }
 
 export function PaymentsView({ initialData }: PaymentsViewProps) {
+  const { selectedOutletId } = useAdminShell();
   const [data, setData] = useState<PaymentsPageDataDto>(initialData);
   const [activeTab, setActiveTab] = useState<MainTab>("Transactions");
   const [search, setSearch] = useState("");
@@ -40,16 +42,42 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
   const [revError, setRevError] = useState<string | null>(null);
   const [confirmRevOpen, setConfirmRevOpen] = useState(false);
 
-  const refreshPayments = useCallback(async () => {
+  const refreshPayments = useCallback(async (outletOverride?: string) => {
     try {
-      const res = await fetch("/api/payments", { cache: "no-store" });
+      const targetOutlet = outletOverride ?? selectedOutletId;
+      const params = new URLSearchParams();
+      if (targetOutlet && targetOutlet !== "all") params.set("outletId", targetOutlet);
+      const qs = params.toString();
+      const res = await fetch(`/api/payments${qs ? `?${qs}` : ""}`, { cache: "no-store" });
       if (!res.ok) return;
       const json = (await res.json()) as PaymentsPageDataDto;
       setData(json);
     } catch {
       // Ignore transient errors
     }
-  }, []);
+  }, [selectedOutletId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const params = new URLSearchParams();
+        if (selectedOutletId && selectedOutletId !== "all") {
+          params.set("outletId", selectedOutletId);
+        }
+        const qs = params.toString();
+        const res = await fetch(`/api/payments${qs ? `?${qs}` : ""}`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const json = (await res.json()) as PaymentsPageDataDto;
+        if (!cancelled) setData(json);
+      } catch {
+        // Ignore transient errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOutletId]);
 
   useEffect(() => {
     let channel: ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]> | null =
@@ -308,6 +336,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
                         <th className="pb-2">Customer</th>
                         <th className="pb-2">Type</th>
                         <th className="pb-2">Gateway ref</th>
+                        <th className="pb-2">Outlet</th>
                         <th className="pb-2">Provider</th>
                         <th className="pb-2 text-right">Amount</th>
                         <th className="pb-2 text-right">Status</th>
@@ -322,6 +351,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
                           <td className="py-2.5 font-mono text-[11px] text-[#7b7b7b]">
                             {t.gatewayRef}
                           </td>
+                          <td className="py-2.5 text-[#5a6554]">{t.outletName}</td>
                           <td className="py-2.5 text-[#5a6554]">{t.method}</td>
                           <td className="py-2.5 text-right font-medium text-[#1a1818] tabular-nums">
                             {formatInr(t.amountPaise)}
