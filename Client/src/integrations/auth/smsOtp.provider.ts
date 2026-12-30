@@ -24,7 +24,7 @@ export class MockTwilioOtpAdapter implements SmsOtpProvider {
   public readonly providerName = "mock_twilio" as const;
 
   async sendOtp(phoneE164: string): Promise<{ sent: boolean; demo: boolean }> {
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" && process.env.ENABLE_DEMO_SMS_OTP !== "true") {
       throw new Error("FATAL: MockTwilioOtpAdapter cannot be used in production.");
     }
     attemptMap.set(phoneE164, MAX_OTP_ATTEMPTS);
@@ -36,7 +36,7 @@ export class MockTwilioOtpAdapter implements SmsOtpProvider {
     phoneE164: string,
     code: string
   ): Promise<{ valid: boolean; attemptsLeft: number }> {
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" && process.env.ENABLE_DEMO_SMS_OTP !== "true") {
       throw new Error("FATAL: MockTwilioOtpAdapter cannot be used in production.");
     }
 
