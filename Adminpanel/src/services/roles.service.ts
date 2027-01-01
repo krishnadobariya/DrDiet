@@ -50,6 +50,7 @@ const ALL_ADMIN_HREFS = [
   "/payments",
   "/support",
   "/delivery",
+  "/settings/outlets",
   "/settings",
   "/reports",
   "/kitchen",

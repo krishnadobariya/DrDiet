@@ -26,6 +26,7 @@ const ADMIN_SECTION_OPTIONS: Array<{ href: string; label: string }> = [
   { href: "/payments", label: "Payments & wallet" },
   { href: "/support", label: "Support" },
   { href: "/delivery", label: "Delivery" },
+  { href: "/settings/outlets", label: "Outlets" },
   { href: "/reports", label: "Reports" },
   { href: "/kitchen", label: "Kitchen" },
   { href: "/settings", label: "Settings & audit" },

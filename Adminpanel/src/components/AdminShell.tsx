@@ -38,6 +38,7 @@ const DEFAULT_FALLBACK_ROLE: ShellRoleDto = {
     "/payments",
     "/support",
     "/delivery",
+    "/settings/outlets",
     "/settings",
     "/reports",
     "/kitchen",
@@ -60,6 +61,7 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: "/payments", label: "Payments & wallet" },
   { href: "/support", label: "Support" },
   { href: "/delivery", label: "Delivery" },
+  { href: "/settings/outlets", label: "Outlets" },
   { href: "/settings", label: "Settings & audit" },
   { href: "/reports", label: "Reports" },
   { href: "/kitchen", label: "Kitchen" },
@@ -352,7 +354,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <nav aria-label="Admin navigation" className="space-y-1">
             {navItemsWithBadges.map((item) => {
               const active =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                item.href === "/"
+                  ? pathname === "/"
+                  : item.href === "/settings"
+                    ? pathname === "/settings"
+                    : pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}
@@ -589,7 +595,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <div className="grid grid-cols-2 gap-1.5">
               {navItemsWithBadges.map((item) => {
                 const active =
-                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  item.href === "/"
+                  ? pathname === "/"
+                  : item.href === "/settings"
+                    ? pathname === "/settings"
+                    : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
