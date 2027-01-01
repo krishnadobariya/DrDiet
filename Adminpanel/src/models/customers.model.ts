@@ -21,10 +21,12 @@ export async function listCustomersRaw(outletId: string | null) {
     walletTxRes,
     ticketsRes,
     deletedSettingRes,
+    outletsRes,
+    zonesRes,
   ] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, full_name, email, phone, status, created_at")
+      .select("id, full_name, email, phone, status, created_at, outlet_id, city")
       .neq("status", "deleted")
       .order("created_at", { ascending: false }),
     supabase
@@ -74,9 +76,34 @@ export async function listCustomersRaw(outletId: string | null) {
       .select("value")
       .eq("key", "deleted_customer_ids")
       .maybeSingle(),
+    supabase.from("outlets").select("id, name, city").eq("is_active", true),
+    supabase.from("service_zones").select("pin_code, outlet_id"),
   ]);
 
-  if (customersRes.error) throw new Error(customersRes.error.message);
+  let customersData = customersRes.data as unknown as Array<{
+    id: string;
+    full_name: string;
+    email: string | null;
+    phone: string | null;
+    status: "active" | "suspended" | "inactive";
+    created_at: string;
+    outlet_id?: string | null;
+    city?: string | null;
+  }> | null;
+
+  if (customersRes.error) {
+    if (customersRes.error.message.includes("outlet_id") || customersRes.error.message.includes("city")) {
+      const fb = await supabase
+        .from("customers")
+        .select("id, full_name, email, phone, status, created_at")
+        .neq("status", "deleted")
+        .order("created_at", { ascending: false });
+      if (fb.error) throw new Error(fb.error.message);
+      customersData = fb.data as typeof customersData;
+    } else {
+      throw new Error(customersRes.error.message);
+    }
+  }
   if (profilesRes.error) throw new Error(profilesRes.error.message);
   if (prefsRes.error) throw new Error(prefsRes.error.message);
   if (allergensRes.error) throw new Error(allergensRes.error.message);
@@ -97,14 +124,14 @@ export async function listCustomersRaw(outletId: string | null) {
       : [],
   );
 
-  let customers = ((customersRes.data ?? []) as Array<{
-    id: string;
-    full_name: string;
-    email: string | null;
-    phone: string | null;
-    status: "active" | "suspended" | "inactive";
-    created_at: string;
-  }>).filter((c) => !deletedIds.has(c.id));
+  const outletRows = (outletsRes.data ?? []) as Array<{ id: string; name: string; city: string }>;
+  const outletNameById = new Map(outletRows.map((o) => [o.id, o.name]));
+  const zoneOutletByPin = new Map(
+    ((zonesRes.data ?? []) as Array<{ pin_code: string; outlet_id: string }>).map((z) => [
+      z.pin_code,
+      z.outlet_id,
+    ]),
+  );
 
   const subs = (subsRes.data ?? []) as unknown as Array<{
     id: string;
@@ -119,11 +146,54 @@ export async function listCustomersRaw(outletId: string | null) {
     outlets: { name: string } | null;
   }>;
 
+  const addrRows = (addressesRes.data ?? []) as Array<{
+    customer_id: string;
+    line1: string;
+    line2: string | null;
+    locality: string;
+    city: string;
+    state: string;
+    pin_code: string;
+    is_default: boolean;
+  }>;
+
+  const normalizeCity = (c?: string | null) => {
+    const lower = (c ?? "").trim().toLowerCase();
+    return lower === "bangalore" ? "bengaluru" : lower;
+  };
+
+  let customers = (customersData ?? [])
+    .filter((c) => !deletedIds.has(c.id))
+    .map((c) => {
+      const latestSub = subs.find((s) => s.customer_id === c.id);
+      const custAddrs = addrRows.filter((a) => a.customer_id === c.id);
+      const primaryAddr = custAddrs.find((a) => a.is_default) ?? custAddrs[0];
+      const cityKey = normalizeCity(c.city ?? primaryAddr?.city);
+      const cityOutlet = cityKey
+        ? outletRows.find((o) => normalizeCity(o.city) === cityKey)
+        : undefined;
+
+      const resolvedOutletId =
+        c.outlet_id ??
+        latestSub?.outlet_id ??
+        (primaryAddr?.pin_code ? zoneOutletByPin.get(primaryAddr.pin_code) ?? null : null) ??
+        cityOutlet?.id ??
+        null;
+
+      const resolvedOutletName =
+        (resolvedOutletId ? outletNameById.get(resolvedOutletId) : null) ??
+        latestSub?.outlets?.name ??
+        "—";
+
+      return {
+        ...c,
+        resolved_outlet_id: resolvedOutletId,
+        resolved_outlet_name: resolvedOutletName,
+      };
+    });
+
   if (outletId) {
-    const allowedCustomerIds = new Set(
-      subs.filter((s) => s.outlet_id === outletId).map((s) => s.customer_id),
-    );
-    customers = customers.filter((c) => allowedCustomerIds.has(c.id));
+    customers = customers.filter((c) => c.resolved_outlet_id === outletId);
   }
 
   return {
@@ -324,6 +394,7 @@ export async function createManualCustomerInDb(params: {
   fullName: string;
   phone: string;
   email: string | null;
+  outletId: string | null;
   line1: string;
   locality: string;
   city: string;
@@ -341,6 +412,29 @@ export async function createManualCustomerInDb(params: {
       : cleanPhone;
 
   const cleanEmail = params.email?.trim().toLowerCase() || null;
+
+  let resolvedOutletId = params.outletId;
+  if (!resolvedOutletId && params.pinCode.trim()) {
+    const { data: zone } = await supabase
+      .from("service_zones")
+      .select("outlet_id")
+      .eq("pin_code", params.pinCode.trim())
+      .limit(1)
+      .maybeSingle();
+    resolvedOutletId = (zone?.outlet_id as string | undefined) ?? null;
+  }
+  if (!resolvedOutletId && params.city.trim()) {
+    const cityNorm =
+      params.city.trim().toLowerCase() === "bangalore" ? "Bengaluru" : params.city.trim();
+    const { data: outlet } = await supabase
+      .from("outlets")
+      .select("id")
+      .eq("is_active", true)
+      .ilike("city", cityNorm)
+      .limit(1)
+      .maybeSingle();
+    resolvedOutletId = (outlet?.id as string | undefined) ?? null;
+  }
 
   const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
     ...(cleanEmail ? { email: cleanEmail, email_confirm: true } : {}),
@@ -363,6 +457,7 @@ export async function createManualCustomerInDb(params: {
         email: cleanEmail,
         phone: normalizedPhone,
         status: "active",
+        ...(resolvedOutletId ? { outlet_id: resolvedOutletId } : {}),
       },
       { onConflict: "id" },
     )

@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -493,7 +494,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
               ✕
             </button>
             <h2 className="text-[24px] leading-[32px] font-medium text-[#414c3c]">Reschedule</h2>
-            <select
+            <LuxurySelect
               value={rescheduleWindow}
               onChange={(e) => setRescheduleWindow(e.target.value)}
               className="w-full rounded-full border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#414c3c] focus:border-[#414c3c] focus:outline-none"
@@ -503,7 +504,7 @@ export function MyMealsView({ initialData, compatibleMeals }: MyMealsViewProps) 
                   {w}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
             <button
               type="button"
               onClick={() => {

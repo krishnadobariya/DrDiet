@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useEffect, useRef, useState } from "react";
 
 const QUICK_NAV = [
@@ -618,7 +619,7 @@ export function JoinUsView() {
                       <label htmlFor="careers-area" className="mb-1.5 block text-[0.85rem] font-semibold text-[#414c3c]">
                         Area of interest *
                       </label>
-                      <select
+                      <LuxurySelect
                         id="careers-area"
                         required
                         value={career.area}
@@ -631,7 +632,7 @@ export function JoinUsView() {
                         <option value="Marketing & Branding">Marketing &amp; Branding</option>
                         <option value="Delivery">Delivery</option>
                         <option value="Other">Other</option>
-                      </select>
+                      </LuxurySelect>
                     </div>
                   </div>
 

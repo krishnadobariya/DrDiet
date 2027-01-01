@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { FormModal } from "@/components/FormModal";
@@ -272,7 +273,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                 className="h-9 w-[195px] rounded-xl border border-[#e2ddd0] bg-[#fcfaf6] px-3 text-[12.5px] text-[#1a1818] placeholder:text-[#9c968b] focus:border-[#414c3c] focus:bg-white focus:outline-none"
               />
               <div className="relative">
-                <select
+                <LuxurySelect
                   aria-label="Filter by status"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -282,10 +283,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                   <option value="Active">Active</option>
                   <option value="Scheduled">Scheduled</option>
                   <option value="Expired">Expired</option>
-                </select>
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-                  ▾
-                </span>
+                </LuxurySelect>
               </div>
             </div>
 
@@ -424,7 +422,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
 
             <div>
               <label className="block text-[10.5px] text-[#7b7b7b]">Outlet</label>
-              <select
+              <LuxurySelect
                 value={draft.outletId ?? ""}
                 onChange={(e) => {
                   const val = e.target.value || null;
@@ -443,7 +441,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                     {o.name}
                   </option>
                 ))}
-              </select>
+              </LuxurySelect>
             </div>
 
             <div>
@@ -672,20 +670,20 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#1a1818]">Discount type</label>
-              <select
+              <LuxurySelect
                 value={newType}
                 onChange={(e) => setNewType(e.target.value as "fixed" | "percentage")}
                 className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
               >
                 <option value="fixed">Fixed amount (₹)</option>
                 <option value="percentage">Percentage (%)</option>
-              </select>
+              </LuxurySelect>
             </div>
           </div>
 
           <div>
             <label className="block text-[11px] font-medium text-[#1a1818]">Outlet</label>
-            <select
+            <LuxurySelect
               value={newOutletId}
               onChange={(e) => setNewOutletId(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -696,7 +694,7 @@ export function CouponsView({ initialCoupons }: CouponsViewProps) {
                   {o.name}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
           </div>
 
           <div className="grid grid-cols-3 gap-2">

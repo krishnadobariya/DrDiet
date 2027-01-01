@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -38,7 +39,7 @@ interface CustomersViewProps {
 }
 
 export function CustomersView({ initialCustomers }: CustomersViewProps) {
-  const { selectedOutletId } = useAdminShell();
+  const { selectedOutletId, outlets } = useAdminShell();
   const [customers, setCustomers] = useState<CustomerRecordDto[]>(initialCustomers);
   const [selectedId, setSelectedId] = useState<string | null>(
     () => initialCustomers[0]?.id ?? null,
@@ -62,6 +63,7 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
   const [newFullName, setNewFullName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [newOutletId, setNewOutletId] = useState("");
   const [newLine1, setNewLine1] = useState("");
   const [newLocality, setNewLocality] = useState("");
   const [newCity, setNewCity] = useState("Bangalore");
@@ -334,7 +336,7 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
               },
             ].map((f) => (
               <div key={f.label} className="relative">
-                <select
+                <LuxurySelect
                   aria-label={`Filter by ${f.label}`}
                   value={f.value}
                   onChange={(e) => {
@@ -348,15 +350,15 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
                       {opt === "All" ? f.label : opt}
                     </option>
                   ))}
-                </select>
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-                  ▾
-                </span>
+                </LuxurySelect>
               </div>
             ))}
             <button
               type="button"
-              onClick={() => setAddCustomerOpen(true)}
+              onClick={() => {
+                setNewOutletId(selectedOutletId !== "all" ? selectedOutletId : "");
+                setAddCustomerOpen(true);
+              }}
               className="ml-auto cursor-pointer rounded-full bg-[#414c3c] px-4 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#343d30]"
             >
               + Add customer
@@ -820,6 +822,7 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
                   fullName: newFullName.trim(),
                   phone: newPhone.trim(),
                   email: newEmail.trim() || null,
+                  outletId: newOutletId || null,
                   line1: newLine1.trim(),
                   locality: newLocality.trim(),
                   city: newCity.trim(),
@@ -885,15 +888,32 @@ export function CustomersView({ initialCustomers }: CustomersViewProps) {
             </div>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-medium text-[#1a1818]">Email (optional)</label>
-            <input
-              type="email"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="e.g. aarav@example.com"
-              className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">Email (optional)</label>
+              <input
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="e.g. aarav@example.com"
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] px-3 py-1.5 text-[12.5px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#1a1818]">Outlet</label>
+              <LuxurySelect
+                value={newOutletId}
+                onChange={(e) => setNewOutletId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
+              >
+                <option value="">Auto (from PIN / city)</option>
+                {outlets.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </LuxurySelect>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

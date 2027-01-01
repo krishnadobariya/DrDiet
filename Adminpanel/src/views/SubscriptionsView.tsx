@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -281,7 +282,7 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
           />
 
           <div className="relative">
-            <select
+            <LuxurySelect
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => {
@@ -297,14 +298,11 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
               <option value="Expired">Status: Expired</option>
               <option value="Cancelled">Status: Cancelled</option>
               <option value="Payment failed">Status: Payment failed</option>
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-              ▾
-            </span>
+            </LuxurySelect>
           </div>
 
           <div className="relative">
-            <select
+            <LuxurySelect
               aria-label="Filter by plan"
               value={planFilter}
               onChange={(e) => {
@@ -318,14 +316,11 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
                   Plan: {opt}
                 </option>
               ))}
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-              ▾
-            </span>
+            </LuxurySelect>
           </div>
 
           <div className="relative">
-            <select
+            <LuxurySelect
               aria-label="Filter by renewal"
               value={renewalFilter}
               onChange={(e) => {
@@ -337,14 +332,11 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
               <option value="All">Renewal: All</option>
               <option value="On">Renewal: On</option>
               <option value="Off">Renewal: Off</option>
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-              ▾
-            </span>
+            </LuxurySelect>
           </div>
 
           <div className="relative">
-            <select
+            <LuxurySelect
               aria-label="Filter by dates"
               value={dateFilter}
               onChange={(e) => {
@@ -357,10 +349,7 @@ export function SubscriptionsView({ initialSubscriptions }: SubscriptionsViewPro
               <option value="active">Dates: Active</option>
               <option value="ending_soon">Dates: Ending soon</option>
               <option value="past">Dates: Past</option>
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-              ▾
-            </span>
+            </LuxurySelect>
           </div>
         </div>
 

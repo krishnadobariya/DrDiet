@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useState } from "react";
 import Link from "next/link";
 import { formatPaiseInr } from "@/lib/money";
@@ -1012,7 +1013,7 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
                   <label className="block text-xs font-medium text-[#414c3c]">
                     Delivery address
                   </label>
-                  <select
+                  <LuxurySelect
                     value={addressId}
                     onChange={(e) => setAddressId(e.target.value)}
                     className="mt-1 w-full rounded-[12px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm text-[#414c3c]"
@@ -1022,7 +1023,7 @@ export function CheckoutView({ addresses, walletBalancePaise, defaultStartDate }
                         {a.label} — {a.line1} (PIN: {a.pinCode})
                       </option>
                     ))}
-                  </select>
+                  </LuxurySelect>
                   <button
                     type="button"
                     onClick={() => setShowNewAddressForm(true)}

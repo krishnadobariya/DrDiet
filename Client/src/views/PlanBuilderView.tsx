@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -1360,7 +1361,7 @@ export function PlanBuilderView({
             </div>
 
             <div className="space-y-[10px]">
-              <select
+              <LuxurySelect
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-[16px] py-[12px] text-[15px] text-[#414c3c] focus:border-[#414c3c] focus:outline-none"
@@ -1370,7 +1371,7 @@ export function PlanBuilderView({
                     {c}
                   </option>
                 ))}
-              </select>
+              </LuxurySelect>
 
               <div className="flex gap-2">
                 <input

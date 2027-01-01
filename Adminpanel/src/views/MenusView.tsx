@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { FormModal } from "@/components/FormModal";
@@ -645,7 +646,7 @@ export function MenusView({ initialData }: MenusViewProps) {
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div>
                 <label className="block text-[10.5px] text-[#7b7b7b]">Date</label>
-                <select
+                <LuxurySelect
                   value={unavailDate}
                   onChange={(e) => setUnavailDate(e.target.value)}
                   className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2 py-1 text-[11.5px]"
@@ -655,11 +656,11 @@ export function MenusView({ initialData }: MenusViewProps) {
                       {d.dayLabel}
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
               <div>
                 <label className="block text-[10.5px] text-[#7b7b7b]">Meal</label>
-                <select
+                <LuxurySelect
                   value={unavailMealId}
                   onChange={(e) => setUnavailMealId(e.target.value)}
                   className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2 py-1 text-[11.5px]"
@@ -669,7 +670,7 @@ export function MenusView({ initialData }: MenusViewProps) {
                       {m.name}
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
             </div>
 
@@ -739,7 +740,7 @@ export function MenusView({ initialData }: MenusViewProps) {
       >
         <div>
           <label className="block text-[11.5px] font-medium text-[#1a1818]">Select meal</label>
-          <select
+          <LuxurySelect
             value={selectedMealIdToAdd}
             onChange={(e) => setSelectedMealIdToAdd(e.target.value)}
             className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -749,7 +750,7 @@ export function MenusView({ initialData }: MenusViewProps) {
                 {m.name}
               </option>
             ))}
-          </select>
+          </LuxurySelect>
         </div>
       </FormModal>
 

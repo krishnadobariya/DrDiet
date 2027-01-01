@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -250,7 +251,7 @@ export function MealsView({ initialData }: MealsViewProps) {
               />
 
               <div className="relative">
-                <select
+                <LuxurySelect
                   aria-label="Filter by category"
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
@@ -262,14 +263,11 @@ export function MealsView({ initialData }: MealsViewProps) {
                       {cat.name}
                     </option>
                   ))}
-                </select>
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-                  ▾
-                </span>
+                </LuxurySelect>
               </div>
 
               <div className="relative">
-                <select
+                <LuxurySelect
                   aria-label="Filter by diet"
                   value={dietFilter}
                   onChange={(e) => setDietFilter(e.target.value)}
@@ -281,14 +279,11 @@ export function MealsView({ initialData }: MealsViewProps) {
                       {d.name}
                     </option>
                   ))}
-                </select>
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-                  ▾
-                </span>
+                </LuxurySelect>
               </div>
 
               <div className="relative">
-                <select
+                <LuxurySelect
                   aria-label="Filter by status"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -298,10 +293,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                   <option value="Published">Published</option>
                   <option value="Draft">Draft</option>
                   <option value="Archived">Archived</option>
-                </select>
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[9px] text-[#5a6554]">
-                  ▾
-                </span>
+                </LuxurySelect>
               </div>
             </div>
 
@@ -499,7 +491,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                   <label htmlFor="meal-cat" className="block text-[10.5px] text-[#7b7b7b]">
                     Category
                   </label>
-                  <select
+                  <LuxurySelect
                     id="meal-cat"
                     value={draft.categoryId}
                     onChange={(e) => {
@@ -517,13 +509,13 @@ export function MealsView({ initialData }: MealsViewProps) {
                         {cat.name}
                       </option>
                     ))}
-                  </select>
+                  </LuxurySelect>
                 </div>
                 <div>
                   <label htmlFor="meal-cuisine" className="block text-[10.5px] text-[#7b7b7b]">
                     Cuisine
                   </label>
-                  <select
+                  <LuxurySelect
                     id="meal-cuisine"
                     value={draft.cuisineId}
                     onChange={(e) => {
@@ -541,7 +533,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                         {cui.name}
                       </option>
                     ))}
-                  </select>
+                  </LuxurySelect>
                 </div>
               </div>
 
@@ -631,7 +623,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                   <label htmlFor="meal-diet" className="block text-[10.5px] text-[#7b7b7b]">
                     Dietary tag
                   </label>
-                  <select
+                  <LuxurySelect
                     id="meal-diet"
                     value={draft.dietaryPreferenceId}
                     onChange={(e) => {
@@ -652,7 +644,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                         {d.name}
                       </option>
                     ))}
-                  </select>
+                  </LuxurySelect>
                 </div>
               </div>
 
@@ -662,7 +654,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                   <label htmlFor="meal-goal" className="block text-[10.5px] text-[#7b7b7b]">
                     Goal mapping
                   </label>
-                  <select
+                  <LuxurySelect
                     id="meal-goal"
                     value={draft.goalId ?? ""}
                     onChange={(e) => {
@@ -681,7 +673,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                         {g.name}
                       </option>
                     ))}
-                  </select>
+                  </LuxurySelect>
                 </div>
                 <div>
                   <label htmlFor="meal-prio" className="block text-[10.5px] text-[#7b7b7b]">
@@ -706,7 +698,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                 <label htmlFor="meal-alt" className="block text-[10.5px] text-[#7b7b7b]">
                   Compatible alternative
                 </label>
-                <select
+                <LuxurySelect
                   id="meal-alt"
                   value={draft.alternativeMealId ?? ""}
                   onChange={(e) => {
@@ -727,7 +719,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                         {m.name}
                       </option>
                     ))}
-                </select>
+                </LuxurySelect>
               </div>
 
               {/* Prep lead time + Daily limit */}
@@ -770,7 +762,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                 <label htmlFor="meal-outlets" className="block text-[10.5px] text-[#7b7b7b]">
                   Outlets
                 </label>
-                <select
+                <LuxurySelect
                   id="meal-outlets"
                   value={draft.outletIds.length === 1 ? draft.outletIds[0] : "all"}
                   onChange={(e) => {
@@ -798,7 +790,7 @@ export function MealsView({ initialData }: MealsViewProps) {
                       {o.name}
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
             </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { showAdminToast } from "@/components/AdminToast";
@@ -500,7 +501,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
             <div className="mt-3 space-y-2.5">
               <div>
                 <label className="block text-[10.5px] text-[#7b7b7b]">Customer</label>
-                <select
+                <LuxurySelect
                   value={selectedCustomer?.id ?? ""}
                   onChange={(e) => setAdjCustomerId(e.target.value)}
                   className="mt-0.5 w-full rounded-lg border border-[#d6cfc0] bg-white px-2.5 py-1.5 text-[12px]"
@@ -510,7 +511,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
                       {c.name}
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
 
               <div className="flex items-center justify-between text-[12px]">
@@ -558,7 +559,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
 
               <div>
                 <label className="block text-[10.5px] text-[#7b7b7b]">Source</label>
-                <select
+                <LuxurySelect
                   value={adjSource}
                   onChange={(e) =>
                     setAdjSource(e.target.value as "admin_adjustment" | "promotion")
@@ -567,7 +568,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
                 >
                   <option value="admin_adjustment">Approved adjustment</option>
                   <option value="promotion">Promotion</option>
-                </select>
+                </LuxurySelect>
               </div>
 
               <div>
@@ -619,7 +620,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
             <div className="mt-3 space-y-2.5">
               <div>
                 <label className="block text-[10.5px] text-[#7b7b7b]">Gateway reference</label>
-                <select
+                <LuxurySelect
                   value={revPaymentId}
                   onChange={(e) => {
                     setRevPaymentId(e.target.value);
@@ -633,7 +634,7 @@ export function PaymentsView({ initialData }: PaymentsViewProps) {
                       {t.gatewayRef} · {t.customer} ({formatInr(t.amountPaise)})
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
 
               <div>

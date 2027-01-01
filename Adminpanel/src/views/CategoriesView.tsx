@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -539,7 +540,7 @@ export function CategoriesView({ initialData }: CategoriesViewProps) {
             >
               Linked allergen (optional)
             </label>
-            <select
+            <LuxurySelect
               id="new-ing-allergen"
               value={newIngAllergenId}
               onChange={(e) => setNewIngAllergenId(e.target.value)}
@@ -551,7 +552,7 @@ export function CategoriesView({ initialData }: CategoriesViewProps) {
                   {a.name}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
           </div>
         </div>
       </FormModal>

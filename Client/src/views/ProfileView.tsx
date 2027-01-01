@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -540,7 +541,7 @@ export function ProfileView({
             <div className="space-y-3 rounded-[16px] border border-[#ebe0c9] bg-white p-4">
               <p className="text-[14px] font-medium text-[#414c3c]">Nutrition Preferences</p>
               <div className="grid gap-3 sm:grid-cols-3">
-                <select
+                <LuxurySelect
                   value={goalId}
                   onChange={(e) => setGoalId(e.target.value)}
                   className="rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
@@ -551,8 +552,8 @@ export function ProfileView({
                       {g.name}
                     </option>
                   ))}
-                </select>
-                <select
+                </LuxurySelect>
+                <LuxurySelect
                   value={dietId}
                   onChange={(e) => setDietId(e.target.value)}
                   className="rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
@@ -563,8 +564,8 @@ export function ProfileView({
                       {d.name}
                     </option>
                   ))}
-                </select>
-                <select
+                </LuxurySelect>
+                <LuxurySelect
                   value={spiceLevel}
                   onChange={(e) =>
                     setSpiceLevel(e.target.value as "" | "mild" | "medium" | "spicy")
@@ -575,7 +576,7 @@ export function ProfileView({
                   <option value="mild">Mild</option>
                   <option value="medium">Medium</option>
                   <option value="spicy">Spicy</option>
-                </select>
+                </LuxurySelect>
               </div>
               <div className="flex flex-wrap gap-2">
                 {data.options.allergens.map((a) => {
@@ -849,7 +850,7 @@ export function ProfileView({
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-medium text-[#414c3c]">Health goal</label>
-                <select
+                <LuxurySelect
                   value={goalId}
                   onChange={(e) => setGoalId(e.target.value)}
                   className="mt-1 w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
@@ -860,11 +861,11 @@ export function ProfileView({
                       {g.name}
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#414c3c]">Diet preference</label>
-                <select
+                <LuxurySelect
                   value={dietId}
                   onChange={(e) => setDietId(e.target.value)}
                   className="mt-1 w-full rounded-[10px] border border-[#ebe0c9] bg-white px-3 py-2 text-sm"
@@ -875,11 +876,11 @@ export function ProfileView({
                       {d.name}
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#414c3c]">Spice level</label>
-                <select
+                <LuxurySelect
                   value={spiceLevel}
                   onChange={(e) =>
                     setSpiceLevel(e.target.value as "" | "mild" | "medium" | "spicy")
@@ -890,7 +891,7 @@ export function ProfileView({
                   <option value="mild">Mild</option>
                   <option value="medium">Medium</option>
                   <option value="spicy">Spicy</option>
-                </select>
+                </LuxurySelect>
               </div>
             </div>
 

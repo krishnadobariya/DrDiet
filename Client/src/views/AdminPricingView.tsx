@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useState } from "react";
 import type { CouponRecord, PricingBandRecord } from "@/models/pricing.model";
 import { formatPaiseInr } from "@/lib/money";
@@ -82,14 +83,14 @@ export function AdminPricingView({
             required
             className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
           />
-          <select
+          <LuxurySelect
             value={discountType}
             onChange={(e) => setDiscountType(e.target.value as "fixed" | "percentage")}
             className="rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-sm"
           >
             <option value="fixed">Fixed (paise)</option>
             <option value="percentage">Percentage (%)</option>
-          </select>
+          </LuxurySelect>
           <input
             type="number"
             placeholder="Value (paise or %)"

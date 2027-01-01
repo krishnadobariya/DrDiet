@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -227,7 +228,7 @@ export function AddMealView({ lookups }: AddMealViewProps) {
               <label htmlFor="new-meal-cat" className="block text-[11.5px] font-medium text-[#1a1818]">
                 Category
               </label>
-              <select
+              <LuxurySelect
                 id="new-meal-cat"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
@@ -238,13 +239,13 @@ export function AddMealView({ lookups }: AddMealViewProps) {
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </LuxurySelect>
             </div>
             <div>
               <label htmlFor="new-meal-cuisine" className="block text-[11.5px] font-medium text-[#1a1818]">
                 Cuisine
               </label>
-              <select
+              <LuxurySelect
                 id="new-meal-cuisine"
                 value={cuisineId}
                 onChange={(e) => setCuisineId(e.target.value)}
@@ -255,7 +256,7 @@ export function AddMealView({ lookups }: AddMealViewProps) {
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </LuxurySelect>
             </div>
           </div>
 
@@ -472,7 +473,7 @@ export function AddMealView({ lookups }: AddMealViewProps) {
             <label htmlFor="nm-diet" className="block text-[11.5px] font-medium text-[#1a1818]">
               Dietary preference
             </label>
-            <select
+            <LuxurySelect
               id="nm-diet"
               value={dietaryPreferenceId}
               onChange={(e) => setDietaryPreferenceId(e.target.value)}
@@ -483,7 +484,7 @@ export function AddMealView({ lookups }: AddMealViewProps) {
                   {d.name}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
           </div>
 
           <div>

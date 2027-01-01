@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -719,7 +720,7 @@ export function SettingsView({ initialData }: SettingsViewProps) {
           <label className="block text-[11.5px] font-medium text-[#1a1818]">
             Notification channel
           </label>
-          <select
+          <LuxurySelect
             value={templateChannel}
             onChange={(e) => setTemplateChannel(e.target.value)}
             className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -728,7 +729,7 @@ export function SettingsView({ initialData }: SettingsViewProps) {
             <option value="In-app + Email">In-app + Email</option>
             <option value="In-app + WhatsApp (DEMO)">In-app + WhatsApp (DEMO)</option>
             <option value="Disabled">Disabled</option>
-          </select>
+          </LuxurySelect>
         </div>
       </FormModal>
 
@@ -773,7 +774,7 @@ export function SettingsView({ initialData }: SettingsViewProps) {
             <label className="block text-[11.5px] font-medium text-[#1a1818]">
               Role *
             </label>
-            <select
+            <LuxurySelect
               value={staffRoleCode}
               onChange={(e) => setStaffRoleCode(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -783,13 +784,13 @@ export function SettingsView({ initialData }: SettingsViewProps) {
                   {r.label}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
           </div>
           <div>
             <label className="block text-[11.5px] font-medium text-[#1a1818]">
               Outlet scope
             </label>
-            <select
+            <LuxurySelect
               value={staffOutletId}
               onChange={(e) => setStaffOutletId(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -800,7 +801,7 @@ export function SettingsView({ initialData }: SettingsViewProps) {
                   {o.name}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
           </div>
         </div>
       </FormModal>

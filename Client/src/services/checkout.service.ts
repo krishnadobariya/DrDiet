@@ -81,6 +81,12 @@ export const CheckoutService = {
       notifyUrl: `${appBaseUrl}/api/webhooks/payment`,
     });
 
+    const admin = createSupabaseAdminClient();
+    await admin
+      .from("customers")
+      .update({ outlet_id: quote.outletId, updated_at: new Date().toISOString() })
+      .eq("id", customerId);
+
     const pending = await CheckoutModel.createPendingCheckoutAndAttempt({
       customerId,
       idempotencyKey: input.idempotencyKey,

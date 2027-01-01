@@ -20,6 +20,21 @@ function valueToneClass(tone?: KpiCardDto["tone"]): string {
   }
 }
 
+const KPI_HREF_MAP: Record<string, string> = {
+  "Total customers": "/customers",
+  "Active subscriptions": "/subscriptions",
+  "New subscriptions": "/subscriptions",
+  Renewals: "/subscriptions",
+  "Expiring subscriptions": "/subscriptions",
+  "Pending cancellations": "/cancellations",
+  "Failed payments": "/payments",
+  "Wallet credits issued": "/payments",
+  Revenue: "/payments",
+  "Today's orders": "/orders",
+  "Upcoming orders": "/orders",
+  "Delivered today": "/delivery",
+};
+
 interface DashboardViewProps {
   initialData: DashboardDataDto;
 }
@@ -143,22 +158,36 @@ export function DashboardView({ initialData }: DashboardViewProps) {
           loading ? "opacity-70" : "opacity-100"
         }`}
       >
-        {data.kpiCards.map((card) => (
-          <article
-            key={card.label}
-            className="rounded-[14px] border border-[#ebe0c9]/70 bg-white px-4 py-3.5"
-          >
-            <p className="text-[11.5px] text-[#7b7b7b]">{card.label}</p>
-            <p
-              className={`mt-1 text-[24px] leading-[28px] font-semibold tracking-tight ${valueToneClass(
-                card.tone,
-              )}`}
+        {data.kpiCards.map((card) => {
+          const href = KPI_HREF_MAP[card.label] ?? "/";
+          return (
+            <Link
+              key={card.label}
+              href={href}
+              className="group block rounded-[14px] border border-[#ebe0c9]/70 bg-white px-4 py-3.5 transition hover:border-[#414c3c]/40 hover:bg-[#fcfaf6] hover:shadow-sm"
             >
-              {card.value}
-            </p>
-            <p className="mt-1 text-[11px] text-[#7b7b7b]">{card.sub}</p>
-          </article>
-        ))}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11.5px] text-[#7b7b7b] group-hover:text-[#414c3c]">
+                  {card.label}
+                </p>
+                <span
+                  aria-hidden="true"
+                  className="text-[11px] text-[#9c968b] opacity-0 transition group-hover:opacity-100"
+                >
+                  →
+                </span>
+              </div>
+              <p
+                className={`mt-1 text-[24px] leading-[28px] font-semibold tracking-tight ${valueToneClass(
+                  card.tone,
+                )}`}
+              >
+                {card.value}
+              </p>
+              <p className="mt-1 text-[11px] text-[#7b7b7b]">{card.sub}</p>
+            </Link>
+          );
+        })}
       </section>
 
       {/* Bottom 2-column section */}

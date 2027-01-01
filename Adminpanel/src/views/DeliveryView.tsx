@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -194,7 +195,7 @@ export function DeliveryView({ initialData }: DeliveryViewProps) {
           className="h-9 rounded-full border border-[#d6cfc0] bg-white px-3.5 text-[12px] font-medium text-[#1a1818]"
         />
 
-        <select
+        <LuxurySelect
           aria-label="Filter by slot"
           value={slotFilter}
           onChange={(e) => setSlotFilter(e.target.value)}
@@ -204,9 +205,9 @@ export function DeliveryView({ initialData }: DeliveryViewProps) {
           <option value="Breakfast">Breakfast</option>
           <option value="Lunch">Lunch</option>
           <option value="Dinner">Dinner</option>
-        </select>
+        </LuxurySelect>
 
-        <select
+        <LuxurySelect
           aria-label="Filter by area"
           value={areaFilter}
           onChange={(e) => setAreaFilter(e.target.value)}
@@ -217,9 +218,9 @@ export function DeliveryView({ initialData }: DeliveryViewProps) {
               {a === "All" ? "Area" : a}
             </option>
           ))}
-        </select>
+        </LuxurySelect>
 
-        <select
+        <LuxurySelect
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -230,7 +231,7 @@ export function DeliveryView({ initialData }: DeliveryViewProps) {
           <option value="Dispatched">Dispatched</option>
           <option value="Delivered">Delivered</option>
           <option value="Failed">Failed</option>
-        </select>
+        </LuxurySelect>
       </div>
 
       {/* 4 KPI Cards */}

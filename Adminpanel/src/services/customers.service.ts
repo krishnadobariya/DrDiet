@@ -115,7 +115,7 @@ export async function getCustomersList(outletId: string | null): Promise<Custome
       phone: c.phone ?? "No phone",
       plan: planName,
       goal: goalName,
-      outletName: latestSub?.outlets?.name ?? "—",
+      outletName: c.resolved_outlet_name ?? latestSub?.outlets?.name ?? "—",
       area: primaryAddr?.locality ?? "—",
       status: uiStatus,
       diet: profile?.dietary_preferences?.name ?? "Not recorded",

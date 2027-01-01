@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useState } from "react";
 import type { MealSummary } from "@/models/meal.model";
 import { ErrorState } from "@/components/StateBlocks";
@@ -127,7 +128,7 @@ export function AdminMealsView({ initialMeals, options }: AdminMealsViewProps) {
             required
             className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm sm:col-span-3"
           />
-          <select
+          <LuxurySelect
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
             className="rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-sm"
@@ -137,8 +138,8 @@ export function AdminMealsView({ initialMeals, options }: AdminMealsViewProps) {
                 {c.name}
               </option>
             ))}
-          </select>
-          <select
+          </LuxurySelect>
+          <LuxurySelect
             value={cuisineId}
             onChange={(e) => setCuisineId(e.target.value)}
             className="rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-sm"
@@ -148,8 +149,8 @@ export function AdminMealsView({ initialMeals, options }: AdminMealsViewProps) {
                 {c.name}
               </option>
             ))}
-          </select>
-          <select
+          </LuxurySelect>
+          <LuxurySelect
             value={dietId}
             onChange={(e) => setDietId(e.target.value)}
             className="rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-sm"
@@ -159,7 +160,7 @@ export function AdminMealsView({ initialMeals, options }: AdminMealsViewProps) {
                 {d.name}
               </option>
             ))}
-          </select>
+          </LuxurySelect>
           <input
             type="number"
             placeholder="Calories"

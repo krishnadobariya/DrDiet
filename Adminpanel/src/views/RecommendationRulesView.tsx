@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -413,7 +414,7 @@ export function RecommendationRulesView({ initialData }: RecommendationRulesView
                             {row.kcal} · {row.proteinG} g
                           </td>
                           <td className="py-2.5">
-                            <select
+                            <LuxurySelect
                               aria-label={`Swap offered for ${row.name}`}
                               value={currentSwapId ?? ""}
                               onChange={(e) =>
@@ -432,7 +433,7 @@ export function RecommendationRulesView({ initialData }: RecommendationRulesView
                                     {m.name}
                                   </option>
                                 ))}
-                            </select>
+                            </LuxurySelect>
                           </td>
                           <td className="py-2.5 text-right">
                             <span
@@ -497,7 +498,7 @@ export function RecommendationRulesView({ initialData }: RecommendationRulesView
                   <label htmlFor="sample-diet" className="block text-[10.5px] text-[#7b7b7b]">
                     Diet
                   </label>
-                  <select
+                  <LuxurySelect
                     id="sample-diet"
                     value={sampleDietSlug}
                     onChange={(e) => setSampleDietSlug(e.target.value)}
@@ -508,13 +509,13 @@ export function RecommendationRulesView({ initialData }: RecommendationRulesView
                         {d.name}
                       </option>
                     ))}
-                  </select>
+                  </LuxurySelect>
                 </div>
                 <div>
                   <label htmlFor="sample-goal" className="block text-[10.5px] text-[#7b7b7b]">
                     Goal
                   </label>
-                  <select
+                  <LuxurySelect
                     id="sample-goal"
                     value={sampleGoalId}
                     onChange={(e) => setSampleGoalId(e.target.value)}
@@ -525,7 +526,7 @@ export function RecommendationRulesView({ initialData }: RecommendationRulesView
                         {g.name}
                       </option>
                     ))}
-                  </select>
+                  </LuxurySelect>
                 </div>
               </div>
 
@@ -533,7 +534,7 @@ export function RecommendationRulesView({ initialData }: RecommendationRulesView
                 <label htmlFor="sample-allergy" className="block text-[10.5px] text-[#7b7b7b]">
                   Declared allergies
                 </label>
-                <select
+                <LuxurySelect
                   id="sample-allergy"
                   value={sampleAllergy}
                   onChange={(e) => setSampleAllergy(e.target.value)}
@@ -545,7 +546,7 @@ export function RecommendationRulesView({ initialData }: RecommendationRulesView
                       {a.name}
                     </option>
                   ))}
-                </select>
+                </LuxurySelect>
               </div>
 
               <div

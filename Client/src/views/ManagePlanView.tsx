@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useState } from "react";
 import Link from "next/link";
 import type { DashboardBundle } from "@/models/subscription.model";
@@ -375,7 +376,7 @@ export function ManagePlanView({ dashboard, addressSummary }: ManagePlanViewProp
                   </p>
                 </div>
 
-                <select
+                <LuxurySelect
                   value={cancelReason}
                   onChange={(e) => {
                     setCancelReason(e.target.value);
@@ -389,7 +390,7 @@ export function ManagePlanView({ dashboard, addressSummary }: ManagePlanViewProp
                   <option value="Taking a break">Taking a break</option>
                   <option value="Dietary changes">Dietary changes</option>
                   <option value="Other">Other</option>
-                </select>
+                </LuxurySelect>
 
                 {cancelError ? <p className="text-[12px] font-medium text-red-600">{cancelError}</p> : null}
 

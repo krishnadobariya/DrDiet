@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -1186,7 +1187,7 @@ export function DashboardView({
 
             {/* Desktop Reschedule (unchanged) */}
             <div className="hidden space-y-4 sm:block">
-              <select
+              <LuxurySelect
                 value={rescheduleWindow}
                 onChange={(e) => setRescheduleWindow(e.target.value)}
                 className="w-full rounded-full border border-[#ebe0c9] bg-white px-4 py-2.5 text-[14px] text-[#414c3c] focus:border-[#414c3c] focus:outline-none"
@@ -1196,7 +1197,7 @@ export function DashboardView({
                     {w}
                   </option>
                 ))}
-              </select>
+              </LuxurySelect>
 
               <button
                 type="button"

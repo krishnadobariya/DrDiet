@@ -29,6 +29,7 @@ const createCustomerSchema = z.object({
     .nullable()
     .optional()
     .or(z.literal("")),
+  outletId: uuidLikeSchema.nullable().optional().default(null),
   line1: z.string().trim().max(240).default(""),
   locality: z.string().trim().max(120).default(""),
   city: z.string().trim().max(80).default("Bangalore"),
@@ -97,6 +98,7 @@ export async function handleCreateManualCustomer(body: unknown) {
     fullName: parsed.data.fullName,
     phone: parsed.data.phone,
     email: parsed.data.email || null,
+    outletId: parsed.data.outletId ?? null,
     line1: parsed.data.line1,
     locality: parsed.data.locality,
     city: parsed.data.city,

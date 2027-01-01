@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -475,7 +476,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
             {roleConfig.canSwitchOutlet ? (
               <div className="relative hidden sm:block">
-                <select
+                <LuxurySelect
                   aria-label="Select outlet"
                   value={selectedOutletId}
                   onChange={(e) => setSelectedOutletId(e.target.value)}
@@ -487,10 +488,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                       Outlet: {o.name}
                     </option>
                   ))}
-                </select>
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[10px] text-[#5a6554]">
-                  ▾
-                </span>
+                </LuxurySelect>
               </div>
             ) : (
               <span className="hidden rounded-full border border-[#d6cfc0] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1a1818] sm:inline-block">
@@ -579,7 +577,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span className="text-[11px] text-[#f8f4ec]/80">
                 Role: <strong className="text-white">{roleConfig.label}</strong>
               </span>
-              <select
+              <LuxurySelect
                 aria-label="Switch role"
                 value={roleConfig.code}
                 onChange={(e) => handleSelectRole(e.target.value)}
@@ -590,7 +588,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     {r.label}
                   </option>
                 ))}
-              </select>
+              </LuxurySelect>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {navItemsWithBadges.map((item) => {

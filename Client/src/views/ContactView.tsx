@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useEffect, useRef, useState } from "react";
 
 const SUBJECTS = [
@@ -329,11 +330,13 @@ export function ContactView() {
                       <label htmlFor="contact-subject" className="mb-1.5 block text-[0.85rem] font-semibold text-[#414c3c]">
                         Subject
                       </label>
-                      <select
+                      <LuxurySelect
                         id="contact-subject"
                         name="subject"
                         value={form.subject}
-                        onChange={handleChange}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, subject: e.target.value }))
+                        }
                         className="w-full rounded-[12px] border-[1.5px] border-[#e2ddd0] bg-white px-4 py-3 text-[14px] text-[#1a1818] outline-none focus:border-[#414c3c]"
                       >
                         {SUBJECTS.map((sub) => (
@@ -341,7 +344,7 @@ export function ContactView() {
                             {sub}
                           </option>
                         ))}
-                      </select>
+                      </LuxurySelect>
                     </div>
                   </div>
 

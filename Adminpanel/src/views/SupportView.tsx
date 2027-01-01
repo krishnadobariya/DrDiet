@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -364,7 +365,7 @@ export function SupportView({ initialData }: SupportViewProps) {
 
               <div>
                 <label className="block text-[10.5px] text-[#7b7b7b]">Status</label>
-                <select
+                <LuxurySelect
                   value={
                     selectedTicket.status === "Resolved"
                       ? "resolved"
@@ -389,7 +390,7 @@ export function SupportView({ initialData }: SupportViewProps) {
                   <option value="open">Open</option>
                   <option value="waiting_on_customer">Waiting</option>
                   <option value="resolved">Resolved</option>
-                </select>
+                </LuxurySelect>
               </div>
 
               <div>
@@ -414,7 +415,7 @@ export function SupportView({ initialData }: SupportViewProps) {
 
               <div>
                 <label className="block text-[10.5px] text-[#7b7b7b]">Priority</label>
-                <select
+                <LuxurySelect
                   value={selectedTicket.dbPriority}
                   onChange={(e) =>
                     void postSupportAction(
@@ -439,7 +440,7 @@ export function SupportView({ initialData }: SupportViewProps) {
                   <option value="normal">Normal</option>
                   <option value="low">Low</option>
                   <option value="urgent">Urgent</option>
-                </select>
+                </LuxurySelect>
               </div>
 
               <dl className="space-y-1 border-t border-[#ebe0c9]/70 pt-2 text-[11.5px]">
@@ -515,7 +516,7 @@ export function SupportView({ initialData }: SupportViewProps) {
         <div className="space-y-3">
           <div>
             <label className="block text-[11px] font-medium text-[#1a1818]">Customer *</label>
-            <select
+            <LuxurySelect
               value={newCustomerId}
               onChange={(e) => setNewCustomerId(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -525,12 +526,12 @@ export function SupportView({ initialData }: SupportViewProps) {
                   {c.full_name}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-[#1a1818]">Category</label>
-              <select
+              <LuxurySelect
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -539,11 +540,11 @@ export function SupportView({ initialData }: SupportViewProps) {
                 <option value="Meals">Meals</option>
                 <option value="Account">Account</option>
                 <option value="Billing">Billing</option>
-              </select>
+              </LuxurySelect>
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#1a1818]">Priority</label>
-              <select
+              <LuxurySelect
                 value={newPriority}
                 onChange={(e) => setNewPriority(e.target.value as "normal" | "high" | "low")}
                 className="mt-1 w-full rounded-lg border border-[#d6cfc0] bg-white px-3 py-1.5 text-[12.5px]"
@@ -551,7 +552,7 @@ export function SupportView({ initialData }: SupportViewProps) {
                 <option value="normal">Normal</option>
                 <option value="high">High</option>
                 <option value="low">Low</option>
-              </select>
+              </LuxurySelect>
             </div>
           </div>
           <div>

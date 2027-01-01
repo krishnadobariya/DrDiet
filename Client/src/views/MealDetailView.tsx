@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -323,7 +324,7 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
                 ✕
               </button>
             </div>
-            <select
+            <LuxurySelect
               value={rescheduleWindow}
               onChange={(e) => setRescheduleWindow(e.target.value)}
               className="w-full rounded-[12px] border border-[#ebe0c9] bg-white px-3.5 py-2.5 text-[14px] text-[#1a1818]"
@@ -338,7 +339,7 @@ export function MealDetailView({ meal, compatibleSwaps }: MealDetailViewProps) {
                   {win}
                 </option>
               ))}
-            </select>
+            </LuxurySelect>
             <button
               type="button"
               onClick={() => {

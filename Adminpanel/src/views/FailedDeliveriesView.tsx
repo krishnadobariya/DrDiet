@@ -1,5 +1,6 @@
 "use client";
 
+import { LuxurySelect } from "@/components/LuxurySelect";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { AdminEmptyState } from "@/components/AdminEmptyState";
@@ -30,7 +31,7 @@ export function FailedDeliveriesView({ initialRows }: FailedDeliveriesViewProps)
     <div className="w-full space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <select
+          <LuxurySelect
             value={slotFilter}
             onChange={(e) => setSlotFilter(e.target.value)}
             className="h-9 rounded-full border border-[#d6cfc0] bg-white px-3.5 text-[12px] font-medium"
@@ -39,9 +40,9 @@ export function FailedDeliveriesView({ initialRows }: FailedDeliveriesViewProps)
             <option value="Breakfast">Breakfast</option>
             <option value="Lunch">Lunch</option>
             <option value="Dinner">Dinner</option>
-          </select>
+          </LuxurySelect>
 
-          <select
+          <LuxurySelect
             value={areaFilter}
             onChange={(e) => setAreaFilter(e.target.value)}
             className="h-9 rounded-full border border-[#d6cfc0] bg-white px-3.5 text-[12px] font-medium"
@@ -51,7 +52,7 @@ export function FailedDeliveriesView({ initialRows }: FailedDeliveriesViewProps)
                 {a === "All" ? "All areas" : a}
               </option>
             ))}
-          </select>
+          </LuxurySelect>
         </div>
 
         <Link

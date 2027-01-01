@@ -124,9 +124,21 @@ export const AuthService = {
       app_metadata: { city },
     });
 
+    const { data: matchedOutlet } = await admin
+      .from("outlets")
+      .select("id")
+      .eq("is_active", true)
+      .ilike("city", city.trim().toLowerCase() === "bangalore" ? "bengaluru" : city.trim())
+      .limit(1)
+      .maybeSingle();
+
     const { error } = await admin
       .from("customers")
-      .update({ city, updated_at: new Date().toISOString() })
+      .update({
+        city,
+        ...(matchedOutlet?.id ? { outlet_id: matchedOutlet.id } : {}),
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", userId);
 
     if (error && !error.message.includes("schema cache")) {
